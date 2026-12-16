@@ -389,6 +389,54 @@ def make_flowers(rng, count, center, radius, mats, cluster=1):
             add_ico(f"flw_{i}_{j}", (x, y, h + 0.02), rng.uniform(0.045, 0.075), m, sub=1, scale=(1, 1, 0.7))
 
 
+
+
+def make_golden_tree(name, x, y, height=16.0, canopy=4.2, rng=None, glow=1.0, leaves=True):
+    """Árbol de Aurora: tronco colosal, ramas abiertas y copa dorada radiante."""
+    rng = rng or random.Random(hash(name) & 0xFFFF)
+    trunk = mat_noise("gtree_trunk_" + name, (0.05, 0.06, 0.045), (0.17, 0.17, 0.11), scale=1.6)
+    gold_a = mat_noise("gtree_goldA", (0.52, 0.29, 0.06), (0.92, 0.58, 0.16), scale=0.75, emit=(1.0, 0.62, 0.18), emit_strength=0.62 * glow)
+    gold_b = mat_noise("gtree_goldB", (0.78, 0.44, 0.09), (1.0, 0.82, 0.36), scale=0.9, emit=(1.0, 0.76, 0.28), emit_strength=0.9 * glow)
+    gold_c = mat_noise("gtree_goldC", (0.38, 0.20, 0.05), (0.74, 0.44, 0.12), scale=0.8, emit=(0.9, 0.52, 0.14), emit_strength=0.35 * glow)
+    leaf_m = mat_basic("gtree_leaf", (1.0, 0.86, 0.42), emit=(1.0, 0.82, 0.36), emit_strength=5.6 * glow)
+    unit = height / 16.0
+    pts = [(x, y, 0.0), (x + 0.3 * unit, y + 0.1 * unit, height * 0.24), (x - 0.25 * unit, y + 0.28 * unit, height * 0.46), (x + 0.15 * unit, y, height * 0.64)]
+    add_tube(name + "_trunk", pts, 0.34 * unit, trunk, radii=[1.75, 1.2, 0.78, 0.5], resolution=10, bevel_res=3)
+    for s in (-1, 1):
+        add_tube(f"{name}_root{s}", [(x, y, 0.45 * unit), (x + s * 0.9 * unit, y - 0.3 * unit, 0.16 * unit), (x + s * 1.8 * unit, y - 0.65 * unit, 0.03)], 0.17 * unit, trunk, radii=[1.2, 0.8, 0.3], resolution=6, bevel_res=2)
+    top = pts[-1]
+    tips = []
+    for i in range(7):
+        a = i / 7.0 * math.tau + 0.35
+        rr = canopy * (0.62 + 0.26 * (i % 2))
+        ez = height * (0.78 + 0.075 * (i % 3))
+        ex, ey = x + math.cos(a) * rr, y + math.sin(a) * rr
+        add_tube(f"{name}_br{i}", [top, (top[0] + math.cos(a) * rr * 0.55, top[1] + math.sin(a) * rr * 0.55, height * 0.62 + height * 0.09), (ex, ey, ez)], 0.185 * unit, trunk, radii=[1.0, 0.66, 0.3], resolution=8, bevel_res=2)
+        tips.append((ex, ey, ez))
+    # masa oscura bajo la copa para dar volumen
+    for i in range(7):
+        a = rng.uniform(0, math.tau)
+        rr = rng.uniform(0.1, 0.65) * canopy
+        add_ico(f"{name}_under{i}", (x + math.cos(a) * rr, y + math.sin(a) * rr, height * 0.71 + rng.uniform(-0.1, 0.1) * height), canopy * rng.uniform(0.42, 0.62), gold_c, sub=2, scale=(1.05, 1.05, 0.72))
+    for i in range(34):
+        if i < len(tips):
+            bx, by, bz = tips[i]
+        else:
+            a = rng.uniform(0, math.tau)
+            rr = rng.uniform(0.08, 0.98) * canopy * 1.15
+            bx, by, bz = x + math.cos(a) * rr, y + math.sin(a) * rr, height * (0.77 + rng.uniform(0.0, 0.25))
+        r = canopy * rng.uniform(0.26, 0.48)
+        mat_i = gold_a if i % 3 == 0 else (gold_b if i % 3 == 1 else gold_c if i % 5 == 0 else gold_a)
+        add_ico(f"{name}_can{i}", (bx, by, bz), r, mat_i, sub=2, scale=(1.0, 1.05, 0.82))
+    if leaves:
+        for i in range(int(120 * canopy / 4.2)):
+            a = rng.uniform(0, math.tau)
+            rr = rng.uniform(0.15, 1.32) * canopy
+            bx, by, bz = x + math.cos(a) * rr, y + math.sin(a) * rr, height * (0.72 + rng.uniform(0.0, 0.32))
+            add_ico(f"{name}_leaf{i}", (bx, by, bz), rng.uniform(0.045, 0.105) * unit * 1.5, leaf_m, sub=0)
+    add_light(name + "_light", "POINT", (x, y - canopy * 0.4, height * 0.8), (1.0, 0.72, 0.35), 520.0 * unit * glow, radius=canopy * 0.8)
+
+
 # ---------------------------------------------------------------------------
 # Escena 1: INTRODUCCIÓN
 # ---------------------------------------------------------------------------
@@ -490,12 +538,15 @@ def build_intro():
     for name, x, y, h, sp, fol, tr, lean in trees:
         make_tree(name, x, y, h=h, spread=sp, rng=rng, foliage_mats=fol, trunk_mat=tr, lean=lean)
     # bosque lejano y colinas para cerrar el horizonte
-    far_trees = [(-12, 11, 6.6, 2.3, fol_violet), (-8.5, 14, 6.8, 2.4, fol_deep), (-4.5, 17, 7.0, 2.5, fol_deep), (0, 19, 7.4, 2.6, fol_deep), (4.5, 17.5, 7.0, 2.5, fol_violet), (9, 14, 6.6, 2.4, fol_deep), (13, 10, 6.4, 2.3, fol_violet), (-15, 3, 6.4, 2.3, fol_deep), (15.5, 2.5, 6.2, 2.2, fol_deep)]
+    far_trees = [(-12, 11, 6.6, 2.3, fol_violet), (-4.5, 17, 7.0, 2.5, fol_deep), (0, 19, 7.4, 2.6, fol_deep), (4.5, 18.5, 6.8, 2.5, fol_violet), (13, 10, 6.4, 2.3, fol_violet), (-15, 3, 6.4, 2.3, fol_deep), (15.5, 2.5, 6.2, 2.2, fol_deep)]
     for i, (x, y, h, sp, fol) in enumerate(far_trees):
         make_tree(f"far{i}", x, y, h=h, spread=sp, rng=rng, foliage_mats=fol, trunk_mat=m_trunk)
     m_hill = mat_basic("hill", (0.010, 0.030, 0.038), rough=1.0)
     for i, (x, y, r) in enumerate([(-15, 26, 7.0), (-7, 30, 8.0), (2, 32, 9.0), (11, 29, 8.0), (18, 24, 7.0)]):
         add_ico(f"hill{i}", (x, y, r * 0.12), r, m_hill, sub=2, scale=(1.6, 1.0, 0.42))
+    # Árbol de Aurora asomando sobre el bosque
+    make_golden_tree("intro_aurora", -8.8, 15.4, height=13.0, canopy=3.2, rng=rng, glow=0.95)
+    make_golden_tree("intro_aurora2", 10.2, 20.0, height=9.5, canopy=2.3, rng=rng, glow=0.6, leaves=False)
 
     # Flores y hierba
     fl_mats = {"a": m_flower_a, "b": m_flower_b, "c": m_flower_pink, "d": m_flower_b, "stem": m_stem}
@@ -582,10 +633,10 @@ def build_intro():
         tt = t / dur
         # cámara: travelling suave hacia el santuario
         e = ease(clamp01(tt))
-        cpos = vlerp((2.7, -8.3, 1.30), (0.85, -4.9, 1.95), e)
+        cpos = vlerp((2.7, -8.3, 1.30), (0.9, -5.15, 2.05), e)
         cpos = (cpos[0] + math.sin(t * 0.6) * 0.06, cpos[1], cpos[2] + math.sin(t * 0.45) * 0.035)
         cam.location = cpos
-        target = vlerp((0.0, 5.2, 2.05), (0.0, 6.7, 2.55), e)
+        target = vlerp((0.0, 5.2, 2.05), (-0.6, 7.2, 3.3), e)
         aim_camera(cam, target)
 
         # Nara camina hacia el santuario
@@ -687,6 +738,9 @@ def build_boss():
     # Árboles oscuros del fondo
     for i, (x, y, h, sp) in enumerate([(-6.8, 3.6, 5.6, 1.9), (6.9, 4.0, 5.8, 1.9), (-4.4, 7.4, 6.2, 2.1), (4.8, 7.7, 6.0, 2.0), (-8.2, -1.2, 5.0, 1.7), (8.3, -0.6, 5.2, 1.8), (0.5, 10.0, 6.8, 2.2)]):
         make_tree(f"bt{i}", x, y, h=h, spread=sp, rng=rng, foliage_mats=m_bare, trunk_mat=m_trunk)
+
+    # Árbol de Aurora lejano, asomando tras el bosque negro
+    make_golden_tree("boss_aurora", 11.0, 23.0, height=14.5, canopy=3.5, rng=rng, glow=0.62)
 
     # Hierba y hongos luminosos
     make_grass_patch(rng, 180, (0, -0.5), 8.0, m_grass, hmin=0.16, hmax=0.36)
@@ -906,10 +960,203 @@ def build_boss():
 # ---------------------------------------------------------------------------
 # Render
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Escena 3: INTRODUCCIÓN DE NARA (carácter)
+# ---------------------------------------------------------------------------
+def build_nara():
+    scn = reset_scene()
+    rng = random.Random(9001)
+    bg = scn.world.node_tree.nodes.get("Background")
+    bg.inputs[0].default_value = (0.015, 0.035, 0.055, 1.0)
+    bg.inputs[1].default_value = 0.55
+
+    m_ground = mat_noise("n_ground", (0.03, 0.075, 0.06), (0.07, 0.13, 0.085), scale=0.7, c3=(0.11, 0.13, 0.07))
+    m_path = mat_noise("n_path", (0.20, 0.14, 0.075), (0.34, 0.25, 0.13), scale=1.5)
+    m_rock = mat_noise("n_rock", (0.03, 0.045, 0.05), (0.11, 0.13, 0.12), scale=2.0)
+    m_rockdark = mat_noise("n_rockdark", (0.02, 0.03, 0.035), (0.06, 0.075, 0.07), scale=2.4)
+    m_trunk = mat_noise("n_trunk", (0.02, 0.025, 0.025), (0.07, 0.06, 0.05), scale=3.0)
+    fol_dark = [mat_noise("n_fol1", (0.008, 0.035, 0.04), (0.02, 0.075, 0.065), scale=0.8), mat_noise("n_fol2", (0.012, 0.03, 0.05), (0.035, 0.06, 0.09), scale=0.9)]
+    m_stone = mat_noise("n_stone", (0.06, 0.075, 0.085), (0.16, 0.18, 0.19), scale=2.0)
+    m_moss = mat_noise("n_moss", (0.06, 0.16, 0.08), (0.13, 0.27, 0.13), scale=2.0)
+    m_stem = mat_basic("n_stem", (0.05, 0.15, 0.07))
+    m_fl = [
+        mat_basic("n_fa", (1.0, 0.9, 0.7), emit=(1.0, 0.82, 0.55), emit_strength=1.6),
+        mat_basic("n_fb", (0.65, 0.45, 0.95), emit=(0.55, 0.35, 0.95), emit_strength=1.5),
+        mat_basic("n_fc", (1.0, 0.55, 0.65), emit=(1.0, 0.4, 0.5), emit_strength=1.5),
+    ]
+    m_fly = [
+        mat_basic("n_flyg", (1.0, 0.84, 0.42), emit=(1.0, 0.78, 0.34), emit_strength=5.5),
+        mat_basic("n_flyt", (0.4, 1.0, 0.85), emit=(0.32, 0.95, 0.78), emit_strength=4.6),
+    ]
+    m_gold_leaf = mat_basic("n_gleaf", (1.0, 0.8, 0.3), emit=(1.0, 0.72, 0.22), emit_strength=7.0)
+    m_gold_soft = mat_basic("n_gsoft", (1.0, 0.72, 0.3), emit=(1.0, 0.68, 0.25), emit_strength=2.8)
+
+    add_plane("n_ground", (0, 8, 0), 160, m_ground)
+    add_tube("n_path_trail", [(4.8, -6.0, 0.02), (3.0, -2.6, 0.02), (2.0, 0.8, 0.02), (0.8, 6.0, 0.02), (-1.6, 13.5, 0.02)], 0.62, m_path, radii=[1.0, 0.95, 0.85, 0.75, 0.55], resolution=16, bevel_res=2)
+
+    # roca-mirador para Nara
+    add_ico("n_ledge", (2.15, -1.05, 0.05), 1.55, m_rockdark, sub=2, scale=(1.25, 0.95, 0.36))
+    add_ico("n_ledge2", (2.9, -1.7, 0.0), 1.15, m_rock, sub=2, scale=(1.1, 0.9, 0.34))
+    add_ico("n_ledge3", (1.2, -1.9, -0.02), 0.95, m_rockdark, sub=2, scale=(1.0, 0.9, 0.3))
+
+    # Árbol de Aurora (protagonista del horizonte) y árboles menores
+    make_golden_tree("aurora", -3.4, 19.0, height=17.0, canopy=4.8, rng=rng, glow=1.0)
+    make_golden_tree("aurora2", 14.5, 29.0, height=10.5, canopy=2.7, rng=rng, glow=0.45, leaves=False)
+    make_golden_tree("aurora3", -16.5, 31.0, height=9.5, canopy=2.4, rng=rng, glow=0.4, leaves=False)
+
+    # ruina: arco roto y obelisco
+    for sx, h in [(-7.4, 3.6), (-5.0, 2.5)]:
+        add_tube(f"ruin_col{sx}", [(sx, 8.5, 0), (sx + 0.06, 8.5, h)], 0.34, m_stone, radii=[1.25, 0.9], resolution=6, bevel_res=2)
+        add_ico(f"ruin_cap{sx}", (sx + 0.06, 8.5, h + 0.12), 0.42, m_stone, sub=1, scale=(1.2, 0.9, 0.55))
+        add_ico(f"ruin_moss{sx}", (sx + 0.06, 8.5, h + 0.34), 0.34, m_moss, sub=1, scale=(1.1, 0.9, 0.35))
+    add_tube("ruin_arch", [(-7.4, 8.5, 3.6), (-6.9, 8.5, 4.35), (-6.2, 8.5, 4.55), (-5.65, 8.5, 4.0)], 0.3, m_stone, radii=[1.0, 0.88, 0.8, 0.5], resolution=8, bevel_res=2)
+    add_tube("n_obelisk", [(5.8, 5.2, 0), (5.9, 5.2, 1.6), (6.05, 5.2, 2.5)], 0.36, m_stone, radii=[1.4, 0.9, 0.35], resolution=6, bevel_res=2)
+    add_ico("n_obelisk_gem", (6.06, 5.2, 2.72), 0.16, m_gold_soft, sub=1, scale=(0.8, 0.8, 1.4))
+
+    # árboles oscuros enmarcando
+    for i, (x, y, h, sp) in enumerate([(-7.8, -0.8, 6.8, 2.0), (7.6, 0.6, 6.2, 1.9), (-10.5, 7.0, 7.0, 2.1), (9.6, 9.0, 6.8, 2.0), (-6.5, 14.0, 6.2, 1.9), (6.4, 15.5, 6.0, 1.8), (-11.5, 16.0, 6.4, 2.0), (15.0, 14.0, 6.4, 2.0)]):
+        make_tree(f"n_t{i}", x, y, h=h, spread=sp, rng=rng, foliage_mats=fol_dark, trunk_mat=m_trunk)
+    for i, (x, y, r) in enumerate([(-18, 34, 8), (-4, 37, 9), (10, 36, 9), (24, 32, 8)]):
+        add_ico(f"n_hill{i}", (x, y, r * 0.1), r, mat_basic("n_hill", (0.01, 0.028, 0.04)), sub=2, scale=(1.6, 1.0, 0.4))
+    # arbustos oscuros en primer plano para enmarcar
+    for k, (bx, by, br) in enumerate([(-2.7, -3.4, 1.05), (-1.4, -4.1, 0.75), (4.9, -2.75, 0.95), (3.9, -3.4, 0.7)]):
+        add_ico(f"n_fg{k}", (bx, by, 0.28), br, fol_dark[k % 2], sub=2, scale=(1.25, 0.9, 0.62))
+
+    # hierba y flores
+    m_grass = [mat_basic("n_gr1", (0.03, 0.10, 0.06), rough=0.9), mat_basic("n_gr2", (0.05, 0.15, 0.075), rough=0.9), mat_basic("n_gr3", (0.07, 0.13, 0.06), rough=0.9)]
+    make_grass_patch(rng, 220, (0.5, 2.2), 8.5, m_grass, hmin=0.18, hmax=0.42)
+    fl_mats = {"a": m_fl[0], "b": m_fl[1], "c": m_fl[2], "d": m_fl[0], "stem": m_stem}
+    make_flowers(rng, 50, (0.2, 1.6), 4.2, fl_mats, cluster=2)
+    make_flowers(rng, 36, (4.8, 2.0), 3.0, fl_mats, cluster=2)
+    make_flowers(rng, 40, (-4.6, 5.5), 4.0, fl_mats, cluster=2)
+
+    # motas, hojas doradas y esquirlas
+    flies = []
+    for i in range(64):
+        x = rng.uniform(-8, 9)
+        y = rng.uniform(-4.5, 14)
+        z = rng.uniform(0.4, 5.6)
+        ob = add_ico(f"n_fly{i}", (x, y, z), rng.uniform(0.018, 0.04), m_fly[0] if i % 4 else m_fly[1], sub=1)
+        flies.append({"ob": ob, "x": x, "y": y, "z": z, "ph": rng.uniform(0, 6.28), "sp": rng.uniform(0.4, 1.1)})
+    leaves = []
+    for i in range(34):
+        a = rng.uniform(0, math.tau)
+        rr = rng.uniform(1.0, 4.6)
+        ob = add_ico(f"n_leaf{i}", (-3.4 + math.cos(a) * rr, 19.0 + math.sin(a) * rr * 0.8, rng.uniform(6.0, 15.5)), rng.uniform(0.06, 0.14), m_gold_leaf, sub=0, scale=(1.0, 0.6, 1.3))
+        leaves.append({"ob": ob, "x": ob.location.x, "y": ob.location.y, "z": ob.location.z, "ph": rng.uniform(0, 6.28), "sp": rng.uniform(0.25, 0.7)})
+    shards = []
+    for i in range(8):
+        a = i * 0.8 + 0.4
+        rr = 2.2 + (i % 3) * 0.9
+        x = -3.4 + math.cos(a) * rr
+        y = 17.0 + math.sin(a) * rr * 0.5
+        z = 9.5 + (i % 4) * 0.9
+        ob = add_ico(f"n_shard{i}", (x, y, z), 0.16, mat_basic("n_shard", (1.0, 0.75, 0.3), emit=(1.0, 0.75, 0.32), emit_strength=8.0), sub=1, scale=(0.6, 0.6, 1.25))
+        shards.append({"ob": ob, "x": x, "y": y, "z": z, "ph": i * 0.9})
+
+    # ---------------- Nara (protagonista)
+    nara = add_empty("n_root", (2.2, -1.05, 0.42))
+    m_cloak = mat_noise("n_cloak", (0.38, 0.02, 0.035), (0.74, 0.065, 0.075), scale=2.6, rough=0.72)
+    m_cloak_d = mat_basic("n_cloak_d", (0.2, 0.012, 0.022), rough=0.85)
+    m_mask = mat_basic("n_mask", (0.94, 0.88, 0.76), rough=0.38, emit=(0.92, 0.84, 0.66), emit_strength=0.55)
+    m_dark = mat_basic("n_dark", (0.025, 0.022, 0.032), rough=0.85)
+    m_gold = mat_basic("n_gold", (0.92, 0.64, 0.22), rough=0.3, metallic=0.85)
+    m_blade = mat_basic("n_blade", (0.82, 0.84, 0.88), rough=0.22, metallic=0.92)
+    m_glow_edge = mat_basic("n_edge", (1.0, 0.85, 0.45), emit=(1.0, 0.78, 0.35), emit_strength=3.2)
+    n_cloak = add_cone("n_cloak", (0, 0, 0.62), 0.6, 0.14, 1.16, m_cloak, vertices=18, scale=(1.0, 0.76, 1.0), parent=nara)
+    add_cone("n_mantle", (0, 0.01, 1.0), 0.44, 0.2, 0.48, m_cloak_d, vertices=16, scale=(1.0, 0.8, 1.0), parent=nara)
+    for k, sx in enumerate([-0.4, -0.15, 0.12, 0.38]):
+        add_cone(f"n_tatter{k}", (sx, 0.12 + (k % 2) * 0.03, 0.08), 0.1, 0.0, 0.3 + (k % 2) * 0.12, m_cloak, vertices=5, parent=nara)
+    n_hood = add_uv("n_hood", (0, 0.03, 1.3), 0.27, m_cloak, seg=18, rings=12, scale=(1.0, 0.96, 1.12), parent=nara)
+    add_cone("n_hoodtip", (0, 0.16, 1.55), 0.09, 0.0, 0.34, m_cloak_d, vertices=6, rot=(-0.7, 0, 0), parent=nara)
+    add_uv("n_head", (0, -0.115, 1.25), 0.185, m_mask, seg=18, rings=12, parent=nara)
+    for s in (-1, 1):
+        add_uv(f"n_eye{s}", (0.068 * s, -0.275, 1.26), 0.036, m_dark, seg=8, rings=6, scale=(1.0, 0.5, 1.5), parent=nara)
+    n_tail = add_tube("n_tail", [(0, 0.18, 1.22), (-0.12, 0.44, 1.12), (-0.2, 0.7, 0.86)], 0.075, m_cloak_d, radii=[1.2, 0.9, 0.35], resolution=8, bevel_res=2, parent=nara)
+    n_legs = []
+    for s in (-1, 1):
+        leg = add_cone(f"n_leg{s}", (0.12 * s, 0.0, 0.2), 0.07, 0.05, 0.4, m_dark, vertices=8, parent=nara)
+        n_legs.append(leg)
+    arm_r = add_empty("n_arm", (0.38, 0.02, 1.02), parent=nara)
+    add_cone("n_arm_mesh", (0.06, 0.02, -0.26), 0.085, 0.065, 0.5, m_cloak, vertices=8, parent=arm_r)
+    add_ico("n_hand", (0.07, 0.03, -0.52), 0.075, m_mask, sub=1, parent=arm_r)
+    sword = add_empty("n_sword", (0.07, 0.03, -0.55), parent=arm_r)
+    add_cube("n_blade", (0, 0.0, -0.78), (0.055, 0.028, 1.25), m_blade, rot=(0, 0, 0), parent=sword)
+    add_cube("n_edge", (0, -0.026, -0.78), (0.018, 0.012, 1.1), m_glow_edge, rot=(0, 0, 0), parent=sword)
+    add_cube("n_guard", (0, 0.0, -0.14), (0.28, 0.06, 0.065), m_gold, rot=(0, 0, 0), parent=sword)
+    add_cube("n_grip", (0, 0.0, 0.02), (0.05, 0.05, 0.22), m_cloak_d, rot=(0, 0, 0), parent=sword)
+    add_ico("n_pommel", (0, 0.0, 0.15), 0.055, m_gold, sub=1, parent=sword)
+    add_ico("n_clasp", (0, 0.22, 1.02), 0.085, m_gold, sub=1, parent=nara)
+    nara.scale = (1.14, 1.14, 1.14)
+
+    # luces
+    add_light("n_moon", "SUN", (0, 0, 30), (0.5, 0.7, 1.0), 1.9, rot=(math.radians(52), math.radians(-16), math.radians(155)))
+    add_light("n_goldkey", "POINT", (-3.4, 15.0, 12.5), (1.0, 0.72, 0.38), 1500.0, radius=3.0)
+    add_light("n_rim", "AREA", (3.4, -3.5, 3.0), (1.0, 0.66, 0.42), 240.0, radius=2.0, rot=(math.radians(60), 0, math.radians(35)))
+    add_light("n_fill", "POINT", (-2.0, -4.5, 2.6), (0.5, 0.68, 0.95), 45.0, radius=0.8)
+
+    cam = add_camera((0.75, -5.9, 0.68), (0.4, 2.4, 1.45), lens=25.0)
+    nara_path = [(2.35, -1.35), (2.02, -1.08), (1.72, -0.86)]
+
+    def sample_path(pts, t):
+        n = len(pts) - 1
+        ft = max(0.0, min(0.9999, t)) * n
+        i = int(ft)
+        f = ft - i
+        f = f * f * (3 - 2 * f)
+        a, b = pts[i], pts[i + 1]
+        return (lerp(a[0], b[0], f), lerp(a[1], b[1], f))
+
+    def update(f, t):
+        dur = 144 / FPS
+        tt = clamp01(t / dur)
+        e = ease(clamp01(tt))
+        cpos = vlerp((0.75, -5.9, 0.66), (1.0, -4.6, 1.72), e)
+        cpos = (cpos[0] + math.sin(t * 0.55) * 0.05, cpos[1], cpos[2] + math.sin(t * 0.4) * 0.03)
+        cam.location = cpos
+        aim_camera(cam, vlerp((0.55, 2.0, 1.5), (-0.9, 14.5, 7.16), e))
+
+        walkT = clamp01(t / 2.4)
+        p = sample_path(nara_path, ease(walkT))
+        p2 = sample_path(nara_path, ease(clamp01(t / 2.4 + 0.02)))
+        dx, dy = p2[0] - p[0], p2[1] - p[1]
+        face = math.atan2(-dx, dy) if (abs(dx) + abs(dy)) > 1e-5 else 0.24
+        nara.rotation_euler = (0, 0, lerp(0.24, face, 0.6))
+        moving = t < 2.34
+        wk = t * 6.0
+        bob = abs(math.sin(wk)) * 0.03 if moving else math.sin(t * 1.3) * 0.012
+        nara.location = (p[0], p[1], 0.42 + bob)
+        swing = math.sin(wk) * 0.5 if moving else 0.0
+        n_legs[0].rotation_euler = (swing, 0, 0)
+        n_legs[1].rotation_euler = (-swing, 0, 0)
+        sway = math.sin(t * 1.5) * 0.05 + (0.06 if moving else 0)
+        n_cloak.rotation_euler = (math.sin(t * 1.1) * 0.03, 0, sway)
+        n_hood.rotation_euler = (0, math.sin(t * 1.0) * 0.03, 0)
+        n_tail.rotation_euler = (0.1 + math.sin(t * 1.7) * 0.06, 0, math.sin(t * 1.9) * 0.28)
+        arm_r.rotation_euler = (math.sin(t * 1.4) * 0.04, 0, -0.04 + math.sin(t * 1.6) * 0.03)
+        sword.rotation_euler = (0.1 + math.sin(t * 1.2) * 0.03, 0, 0.04)
+
+        for lf in leaves:
+            lf["ob"].location = (lf["x"] + math.sin(t * lf["sp"] + lf["ph"]) * 1.1, lf["y"] - (t * lf["sp"] * 0.6) % 2.0 + 0.4, lf["z"] + math.cos(t * 0.8 + lf["ph"]) * 0.6)
+            lf["ob"].rotation_euler = (t * 1.6 + lf["ph"], t * 1.1, 0)
+        for s in shards:
+            s["ob"].location = (s["x"], s["y"], s["z"] + math.sin(t * 1.1 + s["ph"]) * 0.16)
+            s["ob"].rotation_euler = (0, t * 0.8 + s["ph"], 0)
+        for fl in flies:
+            fl["ob"].location = (fl["x"] + math.sin(t * 0.6 * fl["sp"] + fl["ph"]) * 0.5, fl["y"] + math.cos(t * 0.5 * fl["sp"] + fl["ph"] * 1.3) * 0.4, fl["z"] + math.sin(t * 0.9 * fl["sp"] + fl["ph"] * 0.7) * 0.3)
+            sc = 0.7 + 0.5 * (0.5 + 0.5 * math.sin(t * 4.0 * fl["sp"] + fl["ph"]))
+            fl["ob"].scale = (sc, sc, sc)
+
+    return update, 144
+
+
 def render(mode, frame_indices, scale=100, outdir=None, preview=False):
     t0 = time.time()
     if mode == "intro":
         update, total = build_intro()
+    elif mode == "nara":
+        update, total = build_nara()
     else:
         update, total = build_boss()
     scn = SCN
@@ -934,8 +1181,8 @@ def render(mode, frame_indices, scale=100, outdir=None, preview=False):
 def main():
     argv = sys.argv
     args = argv[argv.index("--") + 1:] if "--" in argv else []
-    if not args or args[0] not in ("intro", "boss"):
-        print("uso: -- intro|boss [--preview f1,f2] [--scale 100] [--out dir]")
+    if not args or args[0] not in ("intro", "boss", "nara"):
+        print("uso: -- intro|boss|nara [--preview f1,f2] [--scale 100] [--out dir]")
         return
     mode = args[0]
     scale = 100

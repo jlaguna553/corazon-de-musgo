@@ -1,4 +1,4 @@
-import { TAU, clamp, lerp, dist, dist2, easeOutCubic, easeOutQuad, roundRect, rgba } from './utils.js';
+import { TAU, clamp, lerp, dist, dist2, angleDiff, easeOutCubic, easeOutQuad, roundRect, rgba } from './utils.js';
 import { STORY } from './story.js';
 import { SoundEngine } from './audio.js';
 import { World, BIOMES } from './world.js';
@@ -104,6 +104,19 @@ class Game {
     this.shardsCount = 0;
     this.checkpoint = { x: 0, y: 0 };
 
+    // Códice, cine y sensaciones
+    this.loreUnlocked = new Set();
+    this.loreSelected = null;
+    this.codexTab = 'all';
+    this.codexReturn = 'title';
+    this.cineReturn = 'title';
+    this.camLead = { x: 0, y: 0 };
+    this.heartTimer = 0;
+    this.whisperTimer = 0;
+    this.whisperQueue = [];
+    this.seenRegions = new Set();
+    this.ensureStartLore();
+
     this.audio = new SoundEngine();
     this.muted = false;
     try {
@@ -206,6 +219,16 @@ class Game {
       cinemaVideo: $('cinema-video'),
       btnSkipCinema: $('btn-skip-cinema'),
       cinemaLoading: $('cinema-loading'),
+      codex: $('codex-screen'),
+      codexCount: $('codex-count'),
+      codexTabs: $('codex-tabs'),
+      codexList: $('codex-list'),
+      codexEntryCat: $('codex-entry-cat'),
+      codexEntryTitle: $('codex-entry-title'),
+      codexEntryText: $('codex-entry-text'),
+      codexEntryHint: $('codex-entry-hint'),
+      cine: $('cine-screen'),
+      cineGrid: $('cine-grid'),
     };
     $('btn-new').addEventListener('click', () => this.onNewClick());
     $('btn-continue').addEventListener('click', () => this.onContinueClick());
@@ -220,6 +243,17 @@ class Game {
     $('btn-ending-title').addEventListener('click', () => this.quitToTitle());
     if (this.ui.btnGfx) this.ui.btnGfx.addEventListener('click', () => this.toggleRenderMode());
     if (this.ui.btnPauseGfx) this.ui.btnPauseGfx.addEventListener('click', () => this.toggleRenderMode());
+    const on = (id, fn) => {
+      const el = $(id);
+      if (el) el.addEventListener('click', fn);
+    };
+    on('btn-codex', () => this.openCodex('title'));
+    on('btn-cine', () => this.openCine('title'));
+    on('btn-codex-close', () => this.closeCodex());
+    on('btn-cine-close', () => this.closeCine());
+    on('btn-pause-codex', () => this.openCodex('paused'));
+    if (this.ui.codex) this.ui.codex.addEventListener('click', (e) => { if (e.target === this.ui.codex) this.closeCodex(); });
+    if (this.ui.cine) this.ui.cine.addEventListener('click', (e) => { if (e.target === this.ui.cine) this.closeCine(); });
     this.ui.btnSkipCinema.addEventListener('click', (e) => {
       e.stopPropagation();
       this.skipCinemaNow();
@@ -253,6 +287,19 @@ class Game {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
       if (k === 'KeyM' && !e.repeat) {
         this.toggleMute();
+        return;
+      }
+      if (k === 'KeyC' && !e.repeat) {
+        if (this.state === 'codex') this.closeCodex();
+        else if (this.state === 'title' || this.state === 'paused' || this.state === 'playing') this.toggleCodex();
+        return;
+      }
+      if (this.state === 'codex') {
+        if (k === 'Escape') this.closeCodex();
+        return;
+      }
+      if (this.state === 'cine') {
+        if (k === 'Escape') this.closeCine();
         return;
       }
       if (this.state === 'cinema') {
@@ -523,6 +570,9 @@ class Game {
     this.banner = null;
     this.pendingIntro = false;
     this.endingTimer = null;
+    this.camLead = { x: 0, y: 0 };
+    this.whisperQueue = [];
+    this.whisperTimer = 0;
     this.bossFight = { active: false };
     this.arenaActive = false;
     this.world.arenaActive = false;
@@ -577,6 +627,8 @@ class Game {
       stats: this.stats,
       playTime: Math.round(this.playTime),
       flags: this.flags,
+      lore: Array.from(this.loreUnlocked || []),
+      seenRegions: Array.from(this.seenRegions || []),
       savedAt: Date.now(),
     };
     try {
@@ -588,9 +640,206 @@ class Game {
   }
 
   hideOverlays() {
-    for (const el of [this.ui.title, this.ui.intro, this.ui.dialogue, this.ui.pause, this.ui.dead, this.ui.ending]) {
-      el.classList.add('hidden');
+    const list = [this.ui.title, this.ui.intro, this.ui.dialogue, this.ui.pause, this.ui.dead, this.ui.ending, this.ui.codex, this.ui.cine];
+    for (const el of list) {
+      if (el) el.classList.add('hidden');
     }
+  }
+
+  findAimAssist(p, ang, maxDist, maxDiff) {
+    let best = null;
+    let bestScore = 1e9;
+    const consider = (t, assist = 1) => {
+      if (!t || t.dead || (t.alive === false && t.maxHp !== undefined && t === this.boss)) return;
+      const dx = t.x - p.x;
+      const dy = t.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > maxDist + (t.r || 0)) return;
+      const diff = Math.abs(angleDiff(Math.atan2(dy, dx), ang));
+      if (diff > maxDiff) return;
+      const score = diff * 46 + d * 0.32 - (t === this.boss ? 10 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { x: t.x, y: t.y, r: t.r || 20, assist, enemy: t };
+      }
+    };
+    for (const e of this.enemies) if (!e.dead) consider(e, 1);
+    if (this.boss && this.boss.active && this.boss.alive) consider(this.boss, 0.85);
+    return best;
+  }
+
+  // ------------------------------------------------------------------ códice y cine
+  ensureStartLore() {
+    if (!this.loreUnlocked) this.loreUnlocked = new Set();
+    for (const e of STORY.codex) if (e.unlock === 'start') this.loreUnlocked.add(e.id);
+  }
+
+  unlockLoreKey(key, announce = true) {
+    if (!this.loreUnlocked) this.loreUnlocked = new Set();
+    const added = [];
+    for (const e of STORY.codex) {
+      if (e.unlock === key && !this.loreUnlocked.has(e.id)) {
+        this.loreUnlocked.add(e.id);
+        added.push(e);
+      }
+    }
+    if (added.length && announce && this.state === 'playing') {
+      this.showToast(`✦ Códice: «${added[0].title}»`, 2.9);
+      if (this.audio && this.audio.chime) this.audio.chime();
+    }
+    return added;
+  }
+
+  loreUnlockHint(entry) {
+    const hints = {
+      start: 'Disponible desde el principio.',
+      shard4: 'Reúne 4 Esquirlas de Aurora.',
+      shard8: 'Reúne 8 Esquirlas de Aurora.',
+      shard12: 'Reúne 12 Esquirlas de Aurora.',
+      shard16: 'Reúne las 16 Esquirlas de Aurora.',
+      tablet1: 'Lee el monolito de la Pradera de Valdeluz.',
+      tablet2: 'Lee el monolito del Brezal Violeta.',
+      tablet3: 'Lee el monolito del Pastizal Dorado.',
+      tablet4: 'Lee el monolito del Bosque Nocturno.',
+      altar1: 'Enciende el primer Altar.',
+      altar2: 'Enciende el segundo Altar.',
+      altar3: 'Enciende el tercer Altar.',
+      boss: 'Llega al claro del Guardián.',
+      ending: 'Completa la travesía.',
+    };
+    return hints[entry.unlock] || 'Aún no recuperado.';
+  }
+
+  toggleCodex() {
+    if (this.state === 'codex') this.closeCodex();
+    else this.openCodex(this.state === 'title' ? 'title' : 'paused');
+  }
+
+  openCodex(returnTo = 'title') {
+    if (returnTo === 'paused' && this.state === 'playing') this.pauseGame();
+    if (returnTo === 'paused' && this.state !== 'paused') return;
+    this.ensureStartLore();
+    this.codexReturn = returnTo;
+    this.ui.title.classList.add('hidden');
+    this.ui.pause.classList.add('hidden');
+    this.ui.codex.classList.remove('hidden');
+    this.state = 'codex';
+    this.input.keys.clear();
+    this.input.mouse.down = false;
+    this.input.attackHeld = false;
+    if (this.audio.blip) this.audio.blip();
+    this.renderCodex();
+  }
+
+  closeCodex() {
+    if (this.state !== 'codex') return;
+    this.ui.codex.classList.add('hidden');
+    if (this.codexReturn === 'paused') {
+      this.state = 'paused';
+      this.ui.pause.classList.remove('hidden');
+    } else {
+      this.state = 'title';
+      this.ui.title.classList.remove('hidden');
+      this.refreshTitle();
+    }
+    if (this.audio.blip) this.audio.blip();
+  }
+
+  renderCodex() {
+    const entries = STORY.codex;
+    const unlocked = entries.filter((e) => this.loreUnlocked.has(e.id));
+    if (this.ui.codexCount) this.ui.codexCount.textContent = `${unlocked.length} / ${entries.length}`;
+    if (!this.codexTab) this.codexTab = 'all';
+    const cats = ['all', ...STORY.codexCategories];
+    this.ui.codexTabs.innerHTML = '';
+    for (const c of cats) {
+      const b = document.createElement('button');
+      b.className = 'codex-tab' + (this.codexTab === c ? ' active' : '');
+      b.textContent = c === 'all' ? 'Todas' : c;
+      b.addEventListener('click', () => {
+        this.codexTab = c;
+        this.renderCodex();
+      });
+      this.ui.codexTabs.appendChild(b);
+    }
+    const list = entries.filter((e) => this.codexTab === 'all' || e.cat === this.codexTab);
+    if (!list.find((e) => e.id === this.loreSelected)) {
+      this.loreSelected = (list.find((e) => this.loreUnlocked.has(e.id)) || list[0] || entries[0]).id;
+    }
+    this.ui.codexList.innerHTML = '';
+    for (const e of list) {
+      const btn = document.createElement('button');
+      const open = this.loreUnlocked.has(e.id);
+      btn.className = 'codex-item' + (this.loreSelected === e.id ? ' active' : '') + (open ? '' : ' locked');
+      btn.innerHTML = `<small>${e.cat}</small><span>${open ? e.title : '— por descubrir —'}</span>`;
+      btn.addEventListener('click', () => {
+        this.loreSelected = e.id;
+        this.renderCodex();
+        if (this.audio.blip) this.audio.blip();
+      });
+      this.ui.codexList.appendChild(btn);
+    }
+    const sel = entries.find((e) => e.id === this.loreSelected);
+    if (sel) {
+      const open = this.loreUnlocked.has(sel.id);
+      this.ui.codexEntryCat.textContent = sel.cat;
+      this.ui.codexEntryTitle.textContent = open ? sel.title : 'Entrada sin recuperar';
+      this.ui.codexEntryText.textContent = open
+        ? sel.text
+        : 'La memoria aún duerme en algún rincón de Valdeluz. Escucha a las flores, lee las piedras y enciende los altares.';
+      this.ui.codexEntryHint.textContent = open ? '' : `Cómo recuperarla: ${this.loreUnlockHint(sel)}`;
+    }
+  }
+
+  openCine() {
+    this.ui.title.classList.add('hidden');
+    this.ui.cine.classList.remove('hidden');
+    this.state = 'cine';
+    this.renderCine();
+    if (this.audio.blip) this.audio.blip();
+  }
+
+  closeCine() {
+    if (this.state !== 'cine') return;
+    this.ui.cine.classList.add('hidden');
+    this.ui.title.classList.remove('hidden');
+    this.state = 'title';
+    this.refreshTitle();
+    this.audio.startMusic();
+    if (this.audio.blip) this.audio.blip();
+  }
+
+  renderCine() {
+    if (!this.ui.cineGrid) return;
+    const nums = ['I', 'II', 'III', 'IV'];
+    this.ui.cineGrid.innerHTML = '';
+    STORY.cinematics.forEach((c, i) => {
+      const card = document.createElement('button');
+      card.className = 'cine-card';
+      card.innerHTML = `<div class="cine-num">${nums[i] || i + 1}</div><h3>${c.title}</h3><div class="cine-sub">${c.sub}</div><p>${c.blurb}</p><span class="cine-play">▸ Reproducir</span>`;
+      card.addEventListener('click', () => {
+        this.ui.cine.classList.add('hidden');
+        this.audio.stopMusic();
+        this.playCinema(
+          c.kind,
+          () => {
+            this.audio.startMusic();
+            this.state = 'cine';
+            this.ui.cine.classList.remove('hidden');
+            this.renderCine();
+          },
+          true
+        );
+      });
+      this.ui.cineGrid.appendChild(card);
+    });
+  }
+
+  queueWhisper(region, delay = 1.2) {
+    const txt = region === 'codex' ? STORY.hints.codex : STORY.regionWhispers && STORY.regionWhispers[region];
+    if (!txt) return;
+    this.whisperQueue.push(txt);
+    if (this.whisperTimer <= 0) this.whisperTimer = delay;
   }
 
   // ------------------------------------------------------------------ flujo
@@ -615,11 +864,19 @@ class Game {
       goIntro();
       return;
     }
-    this.playCinema('intro', goIntro);
+    // Introducción del mundo y, después, retrato de Nara.
+    // Si el jugador pulsa «Saltar» en la primera, va directo al prólogo.
+    this.playCinema('intro', (skipped) => {
+      if (skipped || this.skipCinema) {
+        goIntro();
+        return;
+      }
+      this.playCinema('nara', goIntro);
+    });
   }
 
-  playCinema(kind, onDone) {
-    if (this.skipCinema) {
+  playCinema(kind, onDone, force = false) {
+    if (this.skipCinema && !force) {
       onDone();
       return;
     }
@@ -637,7 +894,7 @@ class Game {
     this.ui.cinemaLoading.classList.remove('hidden');
     this.ui.cinema.classList.remove('hidden');
     v.muted = false;
-    v.src = kind === 'boss' ? 'videos/intro_jefe.mp4' : 'videos/intro_juego.mp4';
+    v.src = kind === 'boss' ? 'videos/intro_jefe.mp4' : kind === 'nara' ? 'videos/intro_nara.mp4' : 'videos/intro_juego.mp4';
     try {
       v.currentTime = 0;
     } catch (e) {
@@ -664,10 +921,10 @@ class Game {
   }
 
   skipCinemaNow() {
-    if (this.cinema && this.cinema.active) this.finishCinema();
+    if (this.cinema && this.cinema.active) this.finishCinema(true);
   }
 
-  finishCinema() {
+  finishCinema(skipped = false) {
     if (!this.cinema || !this.cinema.active) return;
     const cb = this.cinema.onDone;
     this.cinema.active = false;
@@ -684,7 +941,7 @@ class Game {
     this.state = 'playing';
     this.lastTs = 0;
     this.audio.ensure();
-    if (cb) cb();
+    if (cb) cb(skipped);
     else this.audio.startMusic();
   }
 
@@ -702,6 +959,7 @@ class Game {
     this.resetEnemies();
     this.snapCamera();
     this.currentRegion = this.world.regionIndexAt(this.player.x, this.player.y);
+    this.seenRegions.add(this.currentRegion);
     this.audio.setMood(0);
     this.setBanner(this.currentRegion, 3.0, 0.1);
     this.showToast('Bienvenida de nuevo a Valdeluz, Nara.', 3.2);
@@ -729,6 +987,13 @@ class Game {
     this.playTime = data.playTime || 0;
     this.flags = data.flags || {};
     this.hintFlags = { kill: true, dash: true, shard: true };
+    this.loreUnlocked = new Set(Array.isArray(data.lore) ? data.lore : []);
+    this.ensureStartLore();
+    this.seenRegions = new Set(Array.isArray(data.seenRegions) ? data.seenRegions : []);
+    this.camLead = { x: 0, y: 0 };
+    this.whisperQueue = [];
+    this.whisperTimer = 0;
+    this.heartTimer = 0;
     const px = data.player.x || this.world.spawn.x;
     const py = data.player.y || this.world.spawn.y;
     this.player = new Player(px, py);
@@ -762,6 +1027,13 @@ class Game {
     this.playTime = 0;
     this.hintFlags = {};
     this.flags = {};
+    this.loreUnlocked = new Set();
+    this.ensureStartLore();
+    this.seenRegions = new Set();
+    this.camLead = { x: 0, y: 0 };
+    this.heartTimer = 0;
+    this.whisperQueue = [];
+    this.whisperTimer = 0;
     this.player = new Player(this.world.spawn.x, this.world.spawn.y);
     this.checkpoint = { x: this.world.spawn.x, y: this.world.spawn.y };
     this.ghosts = [];
@@ -778,6 +1050,8 @@ class Game {
     this.state = 'playing';
     this.snapCamera();
     this.currentRegion = this.world.regionIndexAt(this.player.x, this.player.y);
+    this.seenRegions.add(this.currentRegion);
+    this.queueWhisper(this.currentRegion, 3.0);
     this.setBanner(this.currentRegion, 3.2, 0.15);
     this.showToast(
       this.input.isTouch
@@ -791,6 +1065,7 @@ class Game {
   }
 
   snapCamera() {
+    this.camLead = { x: 0, y: 0 };
     this.cam.x = clamp(this.player.x - W / 2, 0, this.world.width - W);
     this.cam.y = clamp(this.player.y - H / 2 - 20, 0, this.world.height - H);
   }
@@ -964,6 +1239,7 @@ class Game {
       `<div><span>${this.stats.deaths}</span><small>Caídas</small></div>`,
     ].join('');
     this.ui.ending.classList.remove('hidden');
+    this.unlockLoreKey('ending', false);
     this.save();
   }
 
@@ -1011,6 +1287,7 @@ class Game {
     this.audio.setMood(1);
     this.banner = { title: 'GUARDIÁN DE MUSGO', sub: 'Corazón de musgo y brasas rojas', t: 0, dur: 3.0 };
     this.showToast('¡El Guardián despierta! Esquiva sus golpes y ataca cuando se recupere.', 4.2);
+    this.unlockLoreKey('boss', true);
     this.save();
   }
 
@@ -1057,16 +1334,16 @@ class Game {
       }
     };
     const s = this.world.shrine;
-    consider('shrine', s, s.x, s.y + 10, 98);
-    for (const a of this.world.altars) consider('altar', a, a.x, a.y, 80);
-    for (const t of this.world.tablets) consider('tablet', t, t.x, t.y, 68);
-    if (this.world.barrierLocked && !this.arenaActive) consider('gate', this.world.gate, this.world.gate.x, this.world.gate.y, 88);
+    consider('shrine', s, s.x, s.y + 10, 112);
+    for (const a of this.world.altars) consider('altar', a, a.x, a.y, 94);
+    for (const t of this.world.tablets) consider('tablet', t, t.x, t.y, 84);
+    if (this.world.barrierLocked && !this.arenaActive) consider('gate', this.world.gate, this.world.gate.x, this.world.gate.y, 100);
     return best;
   }
 
   promptText(it) {
     if (!it) return '';
-    if (it.kind === 'shrine') return 'Descansar en el santuario';
+    if (it.kind === 'shrine') return 'Descansar en el santuario · recuperar vida';
     if (it.kind === 'altar') return it.obj.lit ? `Descansar junto al ${it.obj.name}` : `Encender el ${it.obj.name}`;
     if (it.kind === 'tablet') return 'Leer el monolito';
     if (it.kind === 'gate') return `Barrera de espinas — faltan ${Math.max(0, 16 - this.shardsCount)}`;
@@ -1087,11 +1364,18 @@ class Game {
       if (first) {
         this.spawnBurst(a.x, a.y - 44, [130, 236, 206], 20, 170, 0.9, 0.35);
         this.ringEffects.push({ x: a.x, y: a.y - 30, r: 10, maxR: 90, life: 0.6, maxLife: 0.6, color: '140,240,210' });
+        this.unlockLoreKey('altar' + a.id, true);
       }
     } else if (it.kind === 'tablet') {
       const t = it.obj;
       const st = STORY.tablets[t.id];
-      this.openDialogue(st.title, [st.text]);
+      const added = this.unlockLoreKey('tablet' + t.id, false);
+      this.openDialogue(st.title, [st.text], () => {
+        if (added.length) {
+          this.showToast(`✦ Códice actualizado: «${added[0].title}»`, 3.2);
+          if (this.audio.chime) this.audio.chime();
+        }
+      });
       if (!t.read) {
         t.read = true;
         this.save();
@@ -1112,6 +1396,10 @@ class Game {
     this.ringEffects.push({ x: this.player.x, y: this.player.y - 10, r: 10, maxR: 70, life: 0.55, maxLife: 0.55, color: '190,240,180' });
     this.addFloater(this.player.x, this.player.y - 50, '+VIDA', '#a6f0ae', 20);
     this.showToast(msg, 3.4);
+    if (!this.hintFlags.codex) {
+      this.hintFlags.codex = true;
+      this.queueWhisper('codex', 1.2);
+    }
     this.save();
   }
 
@@ -1122,6 +1410,7 @@ class Game {
     this.ringEffects.push({ x: s.x, y: s.y - 18, r: 8, maxR: 76, life: 0.55, maxLife: 0.55, color: '255,228,160' });
     this.addFloater(s.x, s.y - 52, `${this.shardsCount} / 16`, '#ffe9a8', 24);
     this.showToast(`✦ Esquirla de Aurora ${this.shardsCount}/16 — ${s.phrase}`, 3.2);
+    this.unlockLoreKey('shard' + this.shardsCount, true);
     if (this.shardsCount >= 16 && this.world.barrierLocked && !this.arenaActive) {
       this.world.barrierLocked = false;
       this.audio.heal();
@@ -1329,6 +1618,40 @@ class Game {
         input.keys.has('Space') || input.keys.has('KeyJ') || input.mouse.down || input.touch.attack;
 
       this.player.update(d, this);
+      const pl = this.player;
+
+      // Latido de vida baja, tensión musical y susurros del Códice
+      let tension = 0;
+      if (this.bossFight.active) tension = 1;
+      else {
+        for (const e of this.enemies) {
+          if (e.aggro && Math.hypot(e.x - pl.x, e.y - pl.y) < 480) {
+            tension = 0.65;
+            break;
+          }
+        }
+      }
+      if (this.audio.setTension) this.audio.setTension(tension);
+      if (pl.hp > 0 && pl.hp <= 30) {
+        this.heartTimer -= dt;
+        if (this.heartTimer <= 0) {
+          this.heartTimer = 0.92;
+          if (this.audio.heartbeat) this.audio.heartbeat();
+        }
+      } else {
+        this.heartTimer = 0;
+      }
+      if (!this.hintFlags.lowHp && pl.hp > 0 && pl.hp <= 26) {
+        this.hintFlags.lowHp = true;
+        this.showToast(STORY.hints.lowHp, 3.8);
+      }
+      if (this.whisperTimer > 0) {
+        this.whisperTimer -= dt;
+        if (this.whisperTimer <= 0 && this.whisperQueue.length) {
+          this.showToast(this.whisperQueue.shift(), 4.4);
+          this.whisperTimer = this.whisperQueue.length ? 4.6 : 0;
+        }
+      }
 
       if (this.arenaActive) {
         const ac = this.world.arena;
@@ -1376,13 +1699,23 @@ class Game {
           this.setBanner(reg, 3.0, 0);
           const w = this.world.weightsAt(this.player.x, this.player.y);
           this.audio.setWind(clamp(w[3] * 0.8 + w[1] * 0.4 + w[0] * 0.15, 0, 1));
+          if (!this.seenRegions.has(reg)) {
+            this.seenRegions.add(reg);
+            this.queueWhisper(reg, 3.4);
+          }
         }
       }
 
-      // Cámara
-      const tx = clamp(this.player.x - W / 2, 0, this.world.width - W);
-      const ty = clamp(this.player.y - H / 2 - 20, 0, this.world.height - H);
-      const k = 1 - Math.exp(-6 * dt);
+      // Cámara con adelanto suave hacia el movimiento y la mirada
+      const spdNow = Math.hypot(pl.vx || 0, pl.vy || 0);
+      const leadTx = (pl.vx || 0) * 0.1 + Math.cos(pl.aim || 0) * (pl.attackAnim > 0 ? 20 : 9);
+      const leadTy = (pl.vy || 0) * 0.1 + Math.sin(pl.aim || 0) * (pl.attackAnim > 0 ? 20 : 9);
+      const lk = 1 - Math.exp(-4.2 * dt);
+      this.camLead.x += (leadTx - this.camLead.x) * lk;
+      this.camLead.y += (leadTy - this.camLead.y) * lk;
+      const tx = clamp(pl.x + this.camLead.x - W / 2, 0, this.world.width - W);
+      const ty = clamp(pl.y + this.camLead.y - H / 2 - 20, 0, this.world.height - H);
+      const k = 1 - Math.exp(-(6.4 + (spdNow > 80 ? 1.4 : 0) + (pl.dashTime > 0 ? 3.0 : 0)) * dt);
       this.cam.x += (tx - this.cam.x) * k;
       this.cam.y += (ty - this.cam.y) * k;
 
@@ -2041,6 +2374,17 @@ class Game {
     if (!p) return;
     const portrait = W < 600;
     ctx.save();
+
+    // --- Viñeta de vida baja (latido)
+    const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
+    if (hpRatio <= 0.32 && this.state === 'playing') {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 6.2);
+      const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.64);
+      vg.addColorStop(0, 'rgba(140,20,26,0)');
+      vg.addColorStop(1, `rgba(150,22,28,${(0.24 + 0.16 * pulse) * (1 - hpRatio * 1.6)})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // --- Vida
     this.drawHeart(ctx, portrait ? 28 : 32, portrait ? 30 : 32, portrait ? 11 : 12, p.hp / p.maxHp > 0.25);

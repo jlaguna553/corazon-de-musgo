@@ -227,7 +227,83 @@ def make_boss(duration=6.75):
     print("boss_audio.wav", duration, "s peak", round(max(np.abs(L).max(), np.abs(R).max()), 3))
 
 
+
+
+def make_nara(duration=6.2):
+    n = int(SR * duration)
+    t = np.arange(n) / SR
+    L = np.zeros(n)
+    R = np.zeros(n)
+
+    # Pad épico cálido (D - Bm - G -> D)
+    chords = [
+        (0.0, 2.3, [36.71, 73.42, 110.0, 146.83, 185.0, 220.0]),
+        (1.85, 2.2, [30.87, 61.74, 92.5, 123.47, 185.0, 220.0]),
+        (3.55, 2.65, [24.5, 49.0, 98.0, 123.47, 146.83, 185.0, 293.66]),
+    ]
+    for st, du, fr in chords:
+        p = pad(fr, t - st, du, amp=0.105, attack=1.0, release=1.15, bright=0.9)
+        L += p * 0.92
+        R += p * 1.05
+
+    # Drone grave
+    for f, amp in [(36.71, 0.14), (36.71 * 2, 0.06)]:
+        d = np.sin(2 * np.pi * f * t) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.2 * t))
+        L += d * amp
+        R += np.roll(d, 140) * amp
+
+    # Coro lejano (vibrato)
+    for f, amp in [(293.66, 0.055), (440.0, 0.045), (587.33, 0.035), (369.99, 0.04)]:
+        vib = np.sin(2 * np.pi * f * t + 0.35 * np.sin(2 * np.pi * 4.6 * t))
+        env = np.clip((t - 1.5) / 1.4, 0, 1) * np.clip((duration - 0.3 - t) / 1.2, 0, 1)
+        L += vib * env * amp
+        R += np.roll(vib, 190) * env * amp * 1.05
+
+    # Tambores suaves
+    def drum(t0, gain=0.4, f0=64.0):
+        tt = t - t0
+        e = np.clip(tt / 0.008, 0, 1) * np.exp(-np.maximum(tt, 0) / 0.4) * (tt >= 0)
+        fr = f0 * np.exp(-np.maximum(tt, 0) * 1.6) + 32
+        body = np.sin(2 * np.pi * fr * tt) * e
+        noise = lowpass(smooth_noise(t, int(t0 * 13) + 5, 0.04), 0.12) * np.exp(-np.maximum(tt, 0) / 0.14) * (tt >= 0)
+        return body * gain + noise * gain * 0.35
+
+    for t0, g in [(0.35, 0.32), (1.75, 0.36), (2.86, 0.5), (3.62, 0.34), (4.7, 0.3)]:
+        L += drum(t0, g, 60.0 if t0 != 2.86 else 72.0)
+        R += drum(t0 + 0.012, g, 60.0 if t0 != 2.86 else 72.0)
+
+    # Campanillas / cuerdas altas
+    for st, f, amp in [(0.25, 587.33, 0.065), (1.55, 739.99, 0.05), (2.9, 880.0, 0.075), (2.98, 1174.66, 0.055), (4.5, 739.99, 0.05), (5.35, 1174.66, 0.04)]:
+        b = note(f, t - st, amp=amp, attack=0.01, decay=1.7, harmonics=(1.0, 0.28, 0.1))
+        L += b * 0.75
+        R += np.roll(b, 230) * 0.75
+
+    # Subida al título
+    ris = np.exp(-((t - 2.78) ** 2) / 0.035) * 0.15
+    sub = np.sin(2 * np.pi * 73.42 * t) * ris
+    L += sub
+    R += sub
+
+    # Viento
+    wind = lowpass(smooth_noise(t, 21, 0.003), 0.004)
+    wind = wind / (np.abs(wind).max() + 1e-6)
+    mod = 0.55 + 0.45 * np.sin(2 * np.pi * 0.11 * t + 0.6)
+    L += wind * mod * 0.055
+    R += np.roll(wind, 600) * mod * 0.055
+
+    g = np.clip(t / 0.6, 0, 1) * np.clip((duration - 0.1 - t) / 0.6, 0, 1)
+    L *= g
+    R *= g
+    peak = max(np.abs(L).max(), np.abs(R).max(), 1e-6)
+    if peak > 0.9:
+        L *= 0.9 / peak
+        R *= 0.9 / peak
+    write_wav(os.path.join(OUT, "nara_audio.wav"), np.stack([L, R], axis=1))
+    print("nara_audio.wav", duration, "s peak", round(max(np.abs(L).max(), np.abs(R).max()), 3))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     make_intro(10.75)
     make_boss(6.75)
+    make_nara(6.2)

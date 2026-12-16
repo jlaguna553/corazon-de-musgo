@@ -139,11 +139,16 @@ export class Renderer3D {
 
     this.glowTex = this._makeGlowTexture();
     this.dummy = new THREE.Object3D();
+    this._buildSky();
     this._setupLights();
     this._buildTerrain();
     this._buildProps();
     this._buildStructures();
     this._buildShards();
+    this._buildWorldTree();
+    this._buildRuins();
+    this._buildMotes3D();
+    this._buildGhosts3D();
     this._buildArenaFx();
     this._buildPlayer();
     this._buildBossVisual();
@@ -259,6 +264,248 @@ export class Renderer3D {
       flatShading: true,
       ...opts,
     });
+  }
+
+  // ------------------------------------------------------------------ cielo, árbol y ruinas (Elden Ring)
+  _buildSky() {
+    const geo = new THREE.SphereGeometry(2000, 32, 18);
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x33506a) },
+        horizonColor: { value: new THREE.Color(0xc9d8c0) },
+        glowColor: { value: new THREE.Color(1.0, 0.72, 0.36) },
+        glowStrength: { value: 0.35 },
+      },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 glowColor; uniform float glowStrength; varying vec3 vDir;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){
+          vec3 d = normalize(vDir);
+          float h = d.y;
+          vec3 col = mix(horizonColor, topColor, smoothstep(-0.08, 0.58, h));
+          float band = exp(-abs(h - 0.02) * 6.0) * glowStrength;
+          col += glowColor * band * 0.55;
+          vec2 sp = d.xz / (0.3 + abs(h));
+          float star = step(0.997, hash(floor(sp * 95.0))) * smoothstep(0.22, 0.65, h);
+          col += vec3(0.8, 0.88, 1.0) * star * max(0.0, 0.35 - glowStrength * 0.35);
+          gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+        }`,
+    });
+    this.sky = new THREE.Mesh(geo, this.skyMat);
+    this.sky.renderOrder = -10;
+    this.sky.frustumCulled = false;
+    this.scene.add(this.sky);
+  }
+
+  _buildWorldTree() {
+    const g = new THREE.Group();
+    const tx = 2045;
+    const tz = 340;
+    g.position.set(tx, 0, tz);
+    const trunkParts = [];
+    const rock = (geo, color, m) => trunkParts.push(this._part(geo, color, m));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU + 0.2;
+      rock(new THREE.ConeGeometry(16, 86, 6), 0x4a3f30, this._mat4(Math.cos(a) * 42, 18, Math.sin(a) * 42, 0.9 * Math.sin(a), 0, -0.9 * Math.cos(a)));
+    }
+    rock(new THREE.CylinderGeometry(30, 48, 240, 10), 0x5a4a36, this._mat4(0, 120, 0, 0.02, 0.3, 0.04));
+    rock(new THREE.CylinderGeometry(22, 31, 200, 10), 0x64513a, this._mat4(4, 325, 0, 0.02, 0.9, -0.05));
+    rock(new THREE.CylinderGeometry(15, 23, 170, 9), 0x6c583e, this._mat4(0, 490, 0, 0.03, 0.4, 0.05));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.4;
+      const bx = Math.cos(a);
+      const bz = Math.sin(a);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 430 + (i % 2) * 40, 0),
+        new THREE.Vector3(bx * 78, 480 + (i % 3) * 30, bz * 78),
+        new THREE.Vector3(bx * 140, 520 + (i % 2) * 35, bz * 140),
+        new THREE.Vector3(bx * 176, 548 + (i % 3) * 26, bz * 176),
+      ]);
+      rock(new THREE.TubeGeometry(curve, 10, 13 - (i % 2) * 2, 6, false), 0x6c583e, null);
+    }
+    const canopyParts = [];
+    const canopyShadow = [];
+    const goldCols = [0xf2b84a, 0xd99a34, 0xffcf66, 0xc9882a];
+    const rng = seeded(7771);
+    for (let i = 0; i < 34; i++) {
+      const a = rng() * TAU;
+      const rr = 30 + rng() * 150;
+      const y = 520 + rng() * 120 - rr * 0.22;
+      const r = 40 + rng() * 36;
+      canopyParts.push(this._part(new THREE.IcosahedronGeometry(r, 1), goldCols[i % goldCols.length], this._mat4(Math.cos(a) * rr, y, Math.sin(a) * rr, rng(), rng() * 3, rng() * 0.4, 1, 0.82, 1)));
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = rng() * TAU;
+      const rr = 20 + rng() * 120;
+      const y = 470 + rng() * 60;
+      canopyShadow.push(this._part(new THREE.IcosahedronGeometry(30 + rng() * 26, 1), 0x8a5a22, this._mat4(Math.cos(a) * rr, y, Math.sin(a) * rr, 0, rng() * 3, 0, 1.1, 0.8, 1.1)));
+    }
+    const trunkGeo = mergeGeometries(trunkParts, false);
+    trunkGeo.computeVertexNormals();
+    const trunkMesh = new THREE.Mesh(trunkGeo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.toonGrad }));
+    trunkMesh.castShadow = true;
+    addOutline(trunkMesh, 1.025);
+    g.add(trunkMesh);
+    const shadowGeo = mergeGeometries(canopyShadow, false);
+    shadowGeo.computeVertexNormals();
+    g.add(new THREE.Mesh(shadowGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })));
+    const canopyGeo = mergeGeometries(canopyParts, false);
+    canopyGeo.computeVertexNormals();
+    const canopyMesh = new THREE.Mesh(canopyGeo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.toonGrad, emissive: 0x6a3c0c, emissiveIntensity: 0.6 }));
+    addOutline(canopyMesh, 1.018);
+    g.add(canopyMesh);
+    const halo = this._glowSprite(0xffc864, 760, 0.42);
+    halo.position.set(0, 560, -20);
+    g.add(halo);
+    const halo2 = this._glowSprite(0xfff0c0, 300, 0.5);
+    halo2.position.set(0, 545, 20);
+    g.add(halo2);
+    const N = 170;
+    const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const a = rng() * TAU;
+      const rr = 40 + rng() * 190;
+      const y = 470 + rng() * 210;
+      pos[i * 3] = Math.cos(a) * rr;
+      pos[i * 3 + 1] = y;
+      pos[i * 3 + 2] = Math.sin(a) * rr;
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const motes = new THREE.Points(
+      mg,
+      new THREE.PointsMaterial({ map: this.glowTex, color: 0xffe09a, size: 22, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    g.add(motes);
+    const light = new THREE.PointLight(0xffc06a, 1700, 1500, 1.6);
+    light.position.set(0, 520, 90);
+    g.add(light);
+    // Escala pensada para la cámara cenital: copa baja y enorme que domine el Pastizal
+    g.scale.set(0.8, 0.25, 0.8);
+    this.scene.add(g);
+    if (this.world && this.world.colliders) this.world.colliders.push({ x: tx, y: tz, r: 42, type: 'tree' });
+    this.worldTree = { group: g, motes, halo };
+  }
+
+  _buildRuins() {
+    const stoneMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.toonGrad });
+    const specs = [
+      { type: 'arch', x: 560, y: 900, yaw: 0.5 },
+      { type: 'arch', x: 1120, y: 960, yaw: -0.42 },
+      { type: 'arch', x: 1320, y: 1660, yaw: 0.85 },
+      { type: 'arch', x: 2420, y: 760, yaw: 2.2 },
+      { type: 'obelisk', x: 1440, y: 420, yaw: 0.35 },
+      { type: 'obelisk', x: 2640, y: 1240, yaw: 1.1 },
+      { type: 'obelisk', x: 1220, y: 1880, yaw: 0.15 },
+    ];
+    this.ruinRunes = [];
+    this.ruinGems = [];
+    for (const sp of specs) {
+      const g = new THREE.Group();
+      g.position.set(sp.x, 0, sp.y);
+      g.rotation.y = sp.yaw;
+      const parts = [];
+      const stoneCols = [0x4c5a60, 0x5d6c70, 0x3d4a50];
+      if (sp.type === 'arch') {
+        for (const sx of [-1, 1]) {
+          const h = sx < 0 ? 104 : 82;
+          parts.push(this._part(new THREE.CylinderGeometry(10, 14, h, 8), stoneCols[sx < 0 ? 0 : 1], this._mat4(sx * 28, h / 2, 0, 0, sx * 0.25, 0)));
+          parts.push(this._part(new THREE.BoxGeometry(32, 12, 32), stoneCols[2], this._mat4(sx * 28, 6, 0, 0, sx * 0.2, 0)));
+          parts.push(this._part(new THREE.BoxGeometry(34, 10, 32), stoneCols[sx < 0 ? 2 : 0], this._mat4(sx * 28, h + 5, 0, 0, sx * 0.2, 0)));
+          parts.push(this._part(new THREE.IcosahedronGeometry(14, 1), 0x4c7a52, this._mat4(sx * 28, h + 13, 0, 0, sx, 0, 1, 0.4, 1)));
+        }
+        parts.push(this._part(new THREE.TorusGeometry(28, 9, 6, 16, Math.PI * 0.72), stoneCols[0], this._mat4(0, 104, 0, 0, 0, 0.12)));
+        for (let k = 0; k < 4; k++) {
+          parts.push(this._part(new THREE.BoxGeometry(20 + k * 4, 12, 16), stoneCols[(k + 1) % 3], this._mat4(38 + k * 17, 6, 20 - k * 14, 0.1 * k, 0.5 * k, 0.2 * k)));
+        }
+        if (this.world && this.world.colliders) {
+          for (const sx of [-1, 1]) {
+            const lx = sx * 28;
+            this.world.colliders.push({ x: sp.x + Math.cos(sp.yaw) * lx, y: sp.y - Math.sin(sp.yaw) * lx, r: 15, type: 'ruin' });
+          }
+        }
+      } else {
+        const h = 128;
+        parts.push(this._part(new THREE.BoxGeometry(40, 14, 40), stoneCols[2], this._mat4(0, 7, 0, 0, 0.3, 0)));
+        parts.push(this._part(new THREE.CylinderGeometry(7, 17, h, 4), stoneCols[0], this._mat4(0, 14 + h / 2, 0, 0.03, Math.PI / 4, 0.05)));
+        parts.push(this._part(new THREE.CylinderGeometry(0.5, 7, 20, 4), stoneCols[1], this._mat4(0, 14 + h + 10, 0, 0.03, Math.PI / 4, 0.05)));
+        parts.push(this._part(new THREE.IcosahedronGeometry(16, 1), 0x4c7a52, this._mat4(4, 30, 6, 0, 0.5, 0, 1, 0.38, 1)));
+        const runeMat = new THREE.MeshBasicMaterial({ color: 0x8ff2d8 });
+        const rune = new THREE.Mesh(new THREE.PlaneGeometry(9, 34), runeMat);
+        rune.position.set(0, 88, 14.6);
+        g.add(rune);
+        const gl = this._glowSprite(0x8ff2d8, 46, 0.32);
+        gl.position.set(0, 88, 18);
+        g.add(gl);
+        this.ruinRunes.push({ runeMat, gl });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(7, 0), new THREE.MeshBasicMaterial({ color: 0xb2ffe6 }));
+        gem.position.set(0, 14 + h + 30, 0);
+        g.add(gem);
+        this.ruinGems.push(gem);
+        if (this.world && this.world.colliders) this.world.colliders.push({ x: sp.x, y: sp.y, r: 22, type: 'ruin' });
+      }
+      const geo = mergeGeometries(parts, false);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, stoneMat);
+      mesh.castShadow = true;
+      addOutline(mesh, 1.03);
+      g.add(mesh);
+      this.scene.add(g);
+    }
+  }
+
+  _buildMotes3D() {
+    const N = 150;
+    const rng = seeded(5511);
+    const bases = [];
+    const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      bases.push({
+        x: (rng() - 0.5) * 1300,
+        y: 14 + rng() * 240,
+        z: (rng() - 0.5) * 900,
+        vx: 8 + rng() * 26,
+        vz: (rng() - 0.5) * 14,
+        ph: rng() * TAU,
+      });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: this.glowTex,
+      color: 0xffd27a,
+      size: 15,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    this.scene.add(points);
+    this.motes3D = { geo, points, bases };
+  }
+
+  _buildGhosts3D() {
+    this.ghostSprites = [];
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xff7a66,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      this.scene.add(sp);
+      this.ghostSprites.push(sp);
+    }
   }
 
   // ------------------------------------------------------------------ luces
@@ -1268,6 +1515,18 @@ export class Renderer3D {
     this.scene.fog.near = fogNear * (this._fogScale || 1);
     this.scene.fog.far = fogFar * (this._fogScale || 1);
     this.scene.background.setRGB(skyC[0], skyC[1], skyC[2]);
+    if (this.skyMat) {
+      const u = this.skyMat.uniforms;
+      const darkW = w[3] || 0;
+      const warm = (w[2] || 0) * 0.62 + (w[0] || 0) * 0.26;
+      u.topColor.value.setRGB(skyC[0] * 0.58, skyC[1] * 0.66, skyC[2] * 0.86);
+      u.horizonColor.value.setRGB(
+        Math.min(1, fogC[0] + warm * 0.3),
+        Math.min(1, fogC[1] + warm * 0.16),
+        Math.min(1, fogC[2] * (0.94 - darkW * 0.1))
+      );
+      u.glowStrength.value = 0.16 + warm * 0.56 - darkW * 0.06;
+    }
     this.sun.color.setRGB(sunC[0], sunC[1], sunC[2]);
     this.sun.intensity = sunI;
     this.hemi.color.setRGB(hemiSkyC[0], hemiSkyC[1], hemiSkyC[2]);
@@ -1347,6 +1606,7 @@ export class Renderer3D {
     camH += (Math.random() - 0.5) * sh;
     this.camera.position.set(camPosX, camH, camPosZ);
     this.camera.lookAt(camX, inTitle ? 42 : 26, camZ - 8);
+    if (this.sky) this.sky.position.set(camPosX, 0, camPosZ);
 
     // --- luz solar siguiendo el foco (sombras nítidas cerca del jugador)
     this.sun.position.set(focusX + 190, 420, focusZ + 230);
@@ -1425,6 +1685,47 @@ export class Renderer3D {
     this.arenaRing1.material.opacity = 0.2 + 0.1 * Math.sin(t * 1.8);
     this.arenaRing2.material.opacity = 0.12 + 0.06 * Math.sin(t * 2.2 + 1);
 
+    // --- Árbol de Aurora y ruinas
+    if (this.worldTree) {
+      const wt = this.worldTree;
+      wt.motes.rotation.y = t * 0.03;
+      wt.motes.position.y = Math.sin(t * 0.5) * 6;
+      if (wt.halo) wt.halo.material.opacity = 0.38 + 0.1 * Math.sin(t * 0.9);
+    }
+    if (this.ruinGems) {
+      this.ruinGems.forEach((gem, i) => {
+        gem.rotation.y = t * 0.8 + i;
+        gem.position.y += Math.sin(t * 1.6 + i) * 0.02;
+      });
+    }
+    if (this.ruinRunes) {
+      this.ruinRunes.forEach((r, i) => {
+        const a = 0.55 + 0.3 * Math.sin(t * 2.1 + i * 1.3);
+        r.runeMat.opacity = 0.85;
+        r.gl.material.opacity = a * 0.45;
+      });
+    }
+
+    // --- motas doradas flotando alrededor de la cámara
+    if (this.motes3D) {
+      const mp = this.motes3D;
+      const pos = mp.geo.attributes.position.array;
+      for (let i = 0; i < mp.bases.length; i++) {
+        const b = mp.bases[i];
+        let x = b.x + t * b.vx + Math.sin(t * 0.5 + b.ph) * 26;
+        let z = b.z + t * b.vz + Math.cos(t * 0.4 + b.ph) * 22;
+        const y = b.y + Math.sin(t * 0.8 + b.ph) * 14;
+        x = camX + ((((x - camX) % 1300) + 1950) % 1300) - 650;
+        z = camZ + ((((z - camZ) % 900) + 1350) % 900) - 450;
+        pos[i * 3] = x;
+        pos[i * 3 + 1] = y;
+        pos[i * 3 + 2] = z;
+      }
+      mp.geo.attributes.position.needsUpdate = true;
+      const aw = game.ambientWeights || [1, 0, 0, 0];
+      mp.points.material.opacity = 0.22 + 0.5 * ((aw[2] || 0) * 1.0 + (aw[0] || 0) * 0.55 + (aw[1] || 0) * 0.45 + (aw[3] || 0) * 0.14);
+    }
+
     // --- barrera
     const barrierOn = w.barrierLocked || game.arenaActive;
     this.gateGroup.visible = barrierOn;
@@ -1487,6 +1788,24 @@ export class Renderer3D {
         pv.ribbons[1].rotation.z = -0.3 + Math.sin(t * 3.0 + 1.0) * 0.12;
       }
       if (pv.tabard) pv.tabard.rotation.x = 0.06 + (moving ? 0.14 : 0.02) + Math.sin(t * 3.4 + walk) * 0.05;
+
+      // estela de esquiva también en 3D
+      if (this.ghostSprites) {
+        const gs = game.ghosts || [];
+        for (let i = 0; i < this.ghostSprites.length; i++) {
+          const sp = this.ghostSprites[i];
+          const gg = gs[gs.length - 1 - i];
+          if (gg) {
+            const a = clamp(gg.life / gg.maxLife, 0, 1);
+            sp.visible = true;
+            sp.position.set(gg.x, 28, gg.y);
+            sp.scale.setScalar(58 + 22 * (1 - a));
+            sp.material.opacity = 0.45 * a;
+          } else {
+            sp.visible = false;
+          }
+        }
+      }
     }
 
     // --- arco de espada

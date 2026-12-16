@@ -2,7 +2,7 @@
 
 Action-adventure web jugable en el navegador: explora los cuatro biomas de Valdeluz, reúne las 16 Esquirlas de Aurora, enciende los altares y enfrenta al **Guardián de Musgo**. La escena es **3D real (Three.js / WebGL)** con un modo **2D Canvas** alternativo, y todo el arte, la música y los textos son procedurales y originales.
 
-Dirección artística **estilizada de inspiración indie** (Hollow Knight / Hades): sombreado toon por bandas, contornos de tinta, bloom y etalonaje, santuario con aguja y emblema flotante, y **dos cinemáticas hechas en Blender** (introducción del juego y aparición del jefe) integradas en la partida.
+Dirección artística **estilizada de inspiración indie** (Hollow Knight / Hades) y, desde la v0.4, un **horizonte a lo Elden Ring**: el colosal **Árbol de Aurora** dorado presidiendo el Pastizal, ruinas de arcos y obeliscos, cielo con degradado y resplandor, motas doradas y **tres cinemáticas hechas en Blender** (introducción del mundo, retrato de Nara y aparición del jefe) integradas en la partida. La historia se explora en un **Códice de 17 entradas** desbloqueables y el combate apuesta por un «game feel» suave: inercia, búferes de entrada, combos de tres golpes con asistencia de apuntado, pasos, latido de vida baja y cámara con adelanto.
 
 ![Portada de Corazón de Musgo](assets/cover.jpg)
 
@@ -11,6 +11,22 @@ Dirección artística **estilizada de inspiración indie** (Hollow Knight / Hade
 **Análisis de calidad y brechas:** [docs/analisis_calidad_deepseek_1214.md](docs/analisis_calidad_deepseek_1214.md)
 
 ---
+
+## Novedades de la versión 0.4 (horizonte Elden Ring, Códice y game feel)
+
+- **Horizonte monumental a lo Elden Ring**: cielo procedural (esfera con degradado por bioma, banda de resplandor dorado en el horizonte y estrellas tenues), **Árbol de Aurora** colosal de copa dorada facetada con halo, luces y 170 motas de hojas en el Pastizal Dorado; 4 arcos en ruinas y 3 obeliscos con runas y gemas flotantes (con colisión); 150 motas doradas flotando alrededor de la cámara; estela luminosa de esquiva también en 3D.
+- **Nueva cinemática de personaje `videos/intro_nara.mp4` (6 s)**: Nara camina hasta el borde de una roca mientras el Árbol de Aurora llena el cielo; rayos de luz, letras de cine, cartela «NARA — La llama que recuerda el alba» y música épica procedural. La intro del mundo se actualizó con el Árbol asomando sobre el bosque, nuevos rótulos y tagline; la del jefe añade la copa dorada tras el bosque negro. Las tres llevan letterbox y se pueden ver en la nueva **galería Cine** del título.
+- **Lore profundo y Códice de Valdeluz**: historia reescrita al estilo de crónicas fragmentarias (el Árbol de Aurora, la Hora sin Aurora, los Custodios, el último jardinero, la Capa Roja, los Altares, el Amanecer). **17 entradas** repartidas en Génesis, Personajes, Lugares y Juramentos que se desbloquean al leer monolitos, encender altares, reunir Esquirlas, llegar al jefe y completar la travesía. Códice accesible desde el título, la pausa o la tecla `C`, con pestañas, progreso y pistas para lo que falta. Susurros de región al visitar cada bioma por primera vez. Diálogo del jefe ampliado a 4 páginas; final reescrito.
+- **Game feel suave y conexión constante**: velocidad con inercia y frenado, **búferes** de ataque y esquiva (pulsar un poco antes funciona), **combo de 3 golpes** con tercer tajo amplio y más daño, breve impulso hacia delante al atacar, **asistencia de apuntado** hacia criaturas cercanas, hit-stop en impactos, esquiva con 0,26 s de invulnerabilidad y estela, pasos con polvo y sonido por bioma, cámara con adelanto hacia movimiento/mirada, rangos de interacción más generosos, avisos contextuales (vida baja, altar, Códice), **viñeta roja y latido** con vida baja, y capa de tensión musical cuando hay peligro o jefe.
+- **Cine y Códice en la UI**: botones `Códice` y `Cine` en el título, `Códice de Valdeluz` en pausa, tarjetas de cinemáticas con descripción y reproducción, paneles con estética de códice dorado; todo responsive.
+
+| Cinemática de introducción | Nara de la Capa Roja | El Guardián de Musgo |
+| --- | --- | --- |
+| ![Intro](assets/cinema_intro.jpg) | ![Nara](assets/cinema_nara.jpg) | ![Jefe](assets/cinema_boss.jpg) |
+
+| Códice de Valdeluz | Galería de cine |
+| --- | --- |
+| ![Códice](assets/codex.jpg) | ![Cine](assets/cine_gallery.jpg) |
 
 ## Novedades de la versión 0.3 (arte indie + cinemáticas Blender)
 
@@ -50,12 +66,13 @@ Dirección artística **estilizada de inspiración indie** (Hollow Knight / Hade
 
 ## Historia
 
-Valdeluz se apaga. Desde que despertó el **Guardián de Musgo**, la niebla cubre los senderos y las flores han perdido su luz. Eres **Nara**, la última exploradora de la **Capa Roja**.
+Hubo un tiempo en que el **Árbol de Aurora** ardía sobre Valdeluz sin consumirse y cada amanecer nacía de sus ramas. Después llegó el **Silencio**: las flores olvidaron su nombre, la niebla cubrió los caminos y el **Guardián de Musgo** —el último jardinero— apagó su corazón al intentar abrazar el Árbol. Eres **Nara**, la última portadora de la **Capa Roja**.
 
-- Reúne las **16 Esquirlas de Aurora** repartidas por los cuatro biomas.
-- Enciende los **altares** (puntos de control que curan al descansar).
-- Lee los **monolitos** para descubrir qué le pasó al Guardián.
-- Cruza la **barrera de espinas** y enfrenta al Guardián en el claro del sureste.
+- Reúne las **16 Esquirlas de Aurora** (cada una es una hora que el Árbol guardó antes de apagarse).
+- Enciende los **tres altares** (descanso, vida y caminos antiguos).
+- Lee los **monolitos** y abre el **Códice** (`C`): 17 entradas sobre la Hora sin Aurora, los Custodios, el último jardinero y la Capa Roja.
+- Cruza la **barrera de espinas** y enfrenta al Guardián en el claro del sureste: no vino a destruirte, vino a pedirte que le devuelvas el Árbol.
+- Todo queda registrado en el guardado (esquirlas, altares, monolitos y entradas del Códice).
 
 ## Controles
 
@@ -66,7 +83,8 @@ Valdeluz se apaga. Desde que despertó el **Guardián de Musgo**, la niebla cubr
 | `Espacio` / `J` / clic izquierdo | Atacar en arco (mantén pulsado para encadenar) |
 | `Shift` / `K` | Esquivar (invulnerable un instante) |
 | `E` / `Enter` | Interactuar: santuario, altares, monolitos, barrera |
-| `Esc` / `P` | Pausa (incluye cambio de gráficos 3D/2D) |
+| `Esc` / `P` | Pausa (incluye cambio de gráficos 3D/2D y Códice) |
+| `C` | Códice de Valdeluz (también en título y pausa) |
 | `M` | Silenciar / activar sonido |
 
 En móvil aparecen un joystick y botones en pantalla (`ATACAR`, `ESQUIVA`, `E`).
@@ -128,16 +146,19 @@ Abre `http://localhost:8765`. Para forzar un modo: `http://localhost:8765/?rende
 Requisitos: Blender 5.2 LTS, FFmpeg y el Python del proyecto (numpy + Pillow).
 
 ```powershell
-# 1) frames 1280x720 a 24 fps (aprox. 5 min en total)
+# 1) frames 1280x720 a 24 fps (aprox. 7 min en total)
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python blender\cinematics.py -- intro
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python blender\cinematics.py -- nara
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python blender\cinematics.py -- boss
 # 2) audio procedural
 .venv\Scripts\python.exe blender\make_audio.py
-# 3) postproceso (bloom, color, lluvia, rótulos)
+# 3) postproceso (bloom, color, rayos, lluvia, letterbox y rótulos)
 .venv\Scripts\python.exe blender\post_cinematics.py intro
+.venv\Scripts\python.exe blender\post_cinematics.py nara
 .venv\Scripts\python.exe blender\post_cinematics.py boss
 # 4) montaje MP4 con audio
 ffmpeg -y -framerate 24 -i blender_frames\intro_post\%04d.jpg -i blender_frames\intro_audio.wav -c:v libx264 -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest -movflags +faststart videos\intro_juego.mp4
+ffmpeg -y -framerate 24 -i blender_frames\nara_post\%04d.jpg -i blender_frames\nara_audio.wav -c:v libx264 -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest -movflags +faststart videos\intro_nara.mp4
 ffmpeg -y -framerate 24 -i blender_frames\boss_post\%04d.jpg -i blender_frames\boss_audio.wav -c:v libx264 -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest -movflags +faststart videos\intro_jefe.mp4
 ```
 
@@ -159,6 +180,7 @@ npx vercel deploy --prod
 - **Prueba responsiva** (412×915 vertical táctil): el lienzo llena la pantalla (412×915 lógicos), HUD y botones legibles; joystick mueve a Nara; al rotar a 915×412 se recalcula a 1077×485 sin errores; escritorio 1280×720 sigue en 960×540. Probado en 3D y 2D.
 - **Orientación verificada**: giro (yaw) 0°, ±90° y 180° según la dirección, con capturas de frente, espalda y perfiles.
 - **Cinemáticas**: reproducción real del MP4 dentro del juego (1280×720, con sonido), final natural de la intro → panel de prólogo, cinemática del jefe → salto con E → diálogo → combate. Sin errores.
+- **v0.4**: Códice (4/17 iniciales, 17 entradas, desbloqueo al leer monolito), galería Cine (3 cartas, reproducción de `intro_nara.mp4` y vuelta a la galería), intro → Nara → prólogo con salto directo, flujo 3D completo con 4 páginas de diálogo del jefe, 2D y móvil; 0 errores.
 
 > Nota honesta sobre rendimiento: las pruebas automatizadas corren con WebGL por software (sin GPU), donde los fps no son representativos. Falta medir en GPU real y en móvil físico; por eso existe la degradación automática de calidad.
 

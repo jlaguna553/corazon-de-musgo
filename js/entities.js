@@ -42,6 +42,17 @@ export class Player {
     this.walkPhase = 0;
     this.dead = false;
     this.ghostT = 0;
+    // Sensaciones: inercia, búferes de entrada, combo y pasos
+    this.vx = 0;
+    this.vy = 0;
+    this.attackBuffer = 0;
+    this.dashBuffer = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.lungeTime = 0;
+    this.lungeVx = 0;
+    this.lungeVy = 0;
+    this.stepTimer = 0;
   }
 
   update(dt, game) {
@@ -56,18 +67,14 @@ export class Player {
       iy = (iy / mag) * s;
       mag = s;
     }
-    if (mag > 0.15) {
-      this.facing = Math.atan2(iy, ix);
-      this.moving = true;
-      this.walkPhase += dt * 11;
-    } else {
-      this.moving = false;
-    }
+    const wantsMove = mag > 0.15;
+    if (wantsMove) this.facing = Math.atan2(iy, ix);
 
-    if (input.attackHeld) this.tryAttack(game);
+    // Entradas con colchón: pulsar un poco antes de que acabe el enfriamiento
+    if (input.attackHeld) this.attackBuffer = 0.18;
     if (input.dashPressed) {
       input.dashPressed = false;
-      this.tryDash(game, ix, iy, mag);
+      this.dashBuffer = 0.16;
     }
 
     this.attackCd = Math.max(0, this.attackCd - dt);
@@ -75,8 +82,21 @@ export class Player {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
+    this.attackBuffer = Math.max(0, this.attackBuffer - dt);
+    this.dashBuffer = Math.max(0, this.dashBuffer - dt);
+    this.comboTimer = Math.max(0, this.comboTimer - dt);
+    if (this.comboTimer <= 0) this.comboCount = 0;
 
-    // Esquivar
+    // Esquivar con búfer
+    if (this.dashTime <= 0 && this.dashBuffer > 0 && this.dashCd <= 0) {
+      this.tryDash(game, ix, iy, mag);
+    }
+    // Atacar con búfer (mantener pulsado encadena)
+    if (this.dashTime <= 0 && this.attackBuffer > 0 && this.attackCd <= 0) {
+      this.tryAttack(game, ix, iy);
+      this.attackBuffer = input.attackHeld ? 0.1 : 0;
+    }
+
     if (this.dashTime > 0) {
       this.dashTime -= dt;
       const step = 480 * dt;
@@ -85,14 +105,35 @@ export class Player {
       this.y = res.y;
       this.ghostT -= dt;
       if (this.ghostT <= 0) {
-        this.ghostT = 0.035;
-        game.ghosts.push({ x: this.x, y: this.y, life: 0.22, maxLife: 0.22 });
+        this.ghostT = 0.032;
+        game.ghosts.push({ x: this.x, y: this.y, life: 0.24, maxLife: 0.24 });
       }
+      this.vx = this.dashVx * 320;
+      this.vy = this.dashVy * 320;
     } else {
       this.kx *= Math.exp(-9 * dt);
       this.ky *= Math.exp(-9 * dt);
-      const dx = (ix * this.speed + this.kx) * dt;
-      const dy = (iy * this.speed + this.ky) * dt;
+      // Impulso corto hacia delante al atacar (peso, sin teletransporte)
+      if (this.lungeTime > 0) {
+        this.lungeTime -= dt;
+        const lk2 = Math.min(1, Math.max(0, this.lungeTime) / 0.075 + 0.22);
+        const res = game.world.moveCircle(this.x, this.y, this.lungeVx * lk2 * dt, this.lungeVy * lk2 * dt, this.r);
+        this.x = res.x;
+        this.y = res.y;
+      }
+      // Velocidad suavizada: arrancar y frenar con inercia
+      const tvx = ix * this.speed + this.kx;
+      const tvy = iy * this.speed + this.ky;
+      const rate = wantsMove ? 12.5 : 16;
+      const k = 1 - Math.exp(-rate * dt);
+      this.vx += (tvx - this.vx) * k;
+      this.vy += (tvy - this.vy) * k;
+      if (!wantsMove && Math.hypot(this.vx, this.vy) < 2) {
+        this.vx = 0;
+        this.vy = 0;
+      }
+      const dx = this.vx * dt;
+      const dy = this.vy * dt;
       if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
         const res = game.world.moveCircle(this.x, this.y, dx, dy, this.r);
         this.x = res.x;
@@ -100,35 +141,64 @@ export class Player {
       }
     }
 
-    this.aim = game.aimAngle(this);
+    const spd = Math.hypot(this.vx, this.vy);
+    this.moving = (wantsMove || spd > 26) && !this.dead;
+    if (this.moving) this.walkPhase += dt * (5.5 + 5.6 * Math.min(1, spd / this.speed));
 
-    // Polvo al caminar
-    if (this.moving && Math.random() < dt * 6 && game.world.regionIndexAt(this.x, this.y) !== 3) {
-      game.spawnParticle({
-        x: this.x + (Math.random() - 0.5) * 10,
-        y: this.y + 2,
-        vx: (Math.random() - 0.5) * 12,
-        vy: -6 - Math.random() * 10,
-        life: 0.5,
-        maxLife: 0.5,
-        size: 3 + Math.random() * 3,
-        color: 'rgba(226,214,180,',
-        grav: 0,
-        glow: false,
-      });
+    // Pasos: polvo y sonido suave
+    this.stepTimer = (this.stepTimer || 0) - dt;
+    if (this.moving && spd > this.speed * 0.35 && this.stepTimer <= 0) {
+      this.stepTimer = 0.3;
+      const reg = game.world.regionIndexAt(this.x, this.y);
+      if (game.audio.footstep) game.audio.footstep(reg);
+      if (reg !== 3) {
+        game.spawnParticle({
+          x: this.x + (Math.random() - 0.5) * 10,
+          y: this.y + 2,
+          vx: (Math.random() - 0.5) * 16 - this.vx * 0.05,
+          vy: -6 - Math.random() * 10,
+          life: 0.5,
+          maxLife: 0.5,
+          size: 3 + Math.random() * 3,
+          color: 'rgba(226,214,180,',
+          grav: 0,
+          glow: false,
+        });
+      }
     }
+
+    this.aim = game.aimAngle(this);
   }
 
-  tryAttack(game) {
+  tryAttack(game, ix = 0, iy = 0) {
     if (this.attackCd > 0 || this.dead) return;
-    this.attackCd = 0.36;
+    let ang = this.aim;
+    const reachBase = 78;
+    // Asistencia de apuntado: si hay una criatura cerca del arco, el tajo la busca
+    const aimTarget = game.findAimAssist ? game.findAimAssist(this, ang, reachBase + 46, 0.85) : null;
+    if (aimTarget) {
+      const ta = Math.atan2(aimTarget.y - this.y, aimTarget.x - this.x);
+      const recentMouse = game.time - (game.input.mouse.lastMove ?? -99) < 1.2;
+      const soft = game.input.isTouch || !recentMouse ? 0.72 : 0.32;
+      ang += angleDiff(ta, ang) * soft * (aimTarget.assist || 1);
+    }
+    this.comboCount = this.comboTimer > 0 ? (this.comboCount || 0) + 1 : 1;
+    this.comboTimer = 0.86;
+    const finisher = this.comboCount % 3 === 0;
+    const dmg = finisher ? 25 : 18;
+    const reach = finisher ? 94 : reachBase;
+    const halfArc = finisher ? 1.5 : 1.2;
+    this.attackCd = finisher ? 0.46 : 0.34;
+    this.attackAnimMax = finisher ? 0.3 : 0.22;
     this.attackAnim = this.attackAnimMax;
     this.slashDir *= -1;
-    const ang = this.aim;
     this.attackAngle = ang;
+    this.facing = ang;
+    this.lungeTime = 0.085;
+    this.lungeVx = Math.cos(ang) * 260;
+    this.lungeVy = Math.sin(ang) * 260;
     game.audio.attack();
-    game.shake(1.6);
-    const reach = 78;
+    game.shake(finisher ? 3.4 : 1.7);
     let hitAny = false;
     const hitTarget = (t) => {
       if (t.dead || (t.alive === false && t.maxHp !== undefined && t === game.boss)) return;
@@ -137,8 +207,8 @@ export class Player {
       const d = Math.hypot(dx, dy);
       if (d > reach + t.r) return;
       const diff = Math.abs(angleDiff(Math.atan2(dy, dx), ang));
-      if (diff > 1.2 && d > t.r + 20) return;
-      t.hurt(18, game, this.x, this.y);
+      if (diff > halfArc && d > t.r + 20) return;
+      t.hurt(dmg, game, this.x, this.y);
       hitAny = true;
     };
     for (const e of game.enemies) {
@@ -146,21 +216,43 @@ export class Player {
     }
     if (game.boss && game.boss.active && game.boss.alive) hitTarget(game.boss);
     if (hitAny) {
-      game.hitStop = Math.max(game.hitStop, 0.035);
+      game.hitStop = Math.max(game.hitStop, finisher ? 0.062 : 0.04);
+      if (finisher) {
+        if (game.audio.heavy) game.audio.heavy();
+        game.spawnBurst(
+          this.x + Math.cos(ang) * 52,
+          this.y - 14 + Math.sin(ang) * 42,
+          [255, 232, 170],
+          10,
+          190,
+          0.5,
+          0.25
+        );
+        game.ringEffects.push({
+          x: this.x + Math.cos(ang) * 40,
+          y: this.y - 10 + Math.sin(ang) * 34,
+          r: 12,
+          maxR: 64,
+          life: 0.32,
+          maxLife: 0.32,
+          color: '255,228,180',
+        });
+      }
     }
     // chispas del arco
-    for (let i = 0; i < 4; i++) {
-      const a = ang + (Math.random() - 0.5) * 1.6;
-      const rr = 40 + Math.random() * 28;
+    const sparks = finisher ? 8 : 4;
+    for (let i = 0; i < sparks; i++) {
+      const a = ang + (Math.random() - 0.5) * (finisher ? 2.2 : 1.6);
+      const rr = 40 + Math.random() * (finisher ? 44 : 28);
       game.spawnParticle({
         x: this.x + Math.cos(a) * rr,
         y: this.y - 12 + Math.sin(a) * rr * 0.8,
-        vx: Math.cos(a) * 90,
-        vy: Math.sin(a) * 90 - 20,
-        life: 0.22,
-        maxLife: 0.22,
-        size: 2.5,
-        color: 'rgba(255,238,190,',
+        vx: Math.cos(a) * (finisher ? 140 : 90),
+        vy: Math.sin(a) * (finisher ? 140 : 90) - 20,
+        life: finisher ? 0.3 : 0.22,
+        maxLife: finisher ? 0.3 : 0.22,
+        size: finisher ? 3.4 : 2.5,
+        color: finisher ? 'rgba(255,244,206,' : 'rgba(255,238,190,',
         grav: 60,
         glow: true,
       });
@@ -170,13 +262,16 @@ export class Player {
   tryDash(game, ix, iy, mag) {
     if (this.dashCd > 0 || this.dashTime > 0 || this.dead) return;
     const ang = mag > 0.2 ? Math.atan2(iy, ix) : this.facing;
-    this.dashCd = 0.95;
+    this.dashCd = 0.88;
     this.dashTime = 0.15;
     this.dashVx = Math.cos(ang);
     this.dashVy = Math.sin(ang);
-    this.invuln = Math.max(this.invuln, 0.24);
+    this.invuln = Math.max(this.invuln, 0.26);
+    this.dashBuffer = 0;
+    this.attackBuffer = Math.max(this.attackBuffer || 0, 0.12);
     game.audio.dash();
-    game.spawnBurst(this.x, this.y - 8, [255, 240, 220], 6, 90, 0.45, 0.2);
+    game.spawnBurst(this.x, this.y - 8, [255, 240, 220], 7, 100, 0.45, 0.2);
+    if (game.ghosts) game.ghosts.push({ x: this.x, y: this.y, life: 0.26, maxLife: 0.26 });
   }
 
   takeDamage(amount, game, sx, sy) {
@@ -187,6 +282,9 @@ export class Player {
     const a = Math.atan2(this.y - sy, this.x - sx);
     this.kx = Math.cos(a) * 270;
     this.ky = Math.sin(a) * 270;
+    this.vx *= 0.25;
+    this.vy *= 0.25;
+    game.hitStop = Math.max(game.hitStop || 0, 0.045);
     game.addFloater(this.x, this.y - 40, '-' + amount, '#ff7e6c', 22);
     game.spawnBurst(this.x, this.y - 12, [255, 110, 90], 10, 150, 0.55, 0.3);
     game.shake(9);

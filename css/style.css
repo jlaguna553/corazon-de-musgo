@@ -384,6 +384,305 @@ body {
   pointer-events: none;
 }
 
+/* ------------------------------------------------------------------ Códice y Cine */
+.btn.compact {
+  min-width: 0;
+  padding: 9px 18px;
+  font-size: clamp(12px, 1.45vw, 14.5px);
+}
+
+.btn-row {
+  flex-wrap: wrap;
+}
+
+.codex-overlay,
+.cine-overlay {
+  z-index: 22;
+  padding: 18px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(12, 22, 24, 0.82), rgba(2, 5, 7, 0.92));
+}
+
+.codex-panel,
+.cine-panel {
+  width: min(960px, 96%);
+  max-height: 94%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.codex-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.panel-title.left {
+  text-align: left;
+  margin: 2px 0 0;
+}
+
+.codex-progress {
+  text-align: right;
+  font-family: var(--serif);
+  color: #f4d9a4;
+  line-height: 1.15;
+}
+
+.codex-progress span {
+  font-size: clamp(20px, 2.6vw, 28px);
+  letter-spacing: 0.06em;
+}
+
+.codex-progress small {
+  display: block;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(246, 232, 206, 0.55);
+}
+
+.codex-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.codex-tab {
+  appearance: none;
+  border: 1px solid rgba(255, 226, 170, 0.3);
+  background: rgba(255, 226, 170, 0.05);
+  color: rgba(250, 240, 220, 0.8);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.codex-tab.active {
+  border-color: rgba(255, 224, 160, 0.85);
+  background: rgba(255, 214, 140, 0.16);
+  color: #fff3dc;
+  box-shadow: 0 0 14px rgba(255, 196, 110, 0.2);
+}
+
+.codex-body {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.76fr) 1.6fr;
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.codex-list {
+  overflow: auto;
+  padding-right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(46vh, 430px);
+}
+
+.codex-item {
+  appearance: none;
+  text-align: left;
+  border: 1px solid transparent;
+  border-bottom-color: rgba(255, 230, 190, 0.08);
+  background: transparent;
+  color: rgba(248, 236, 214, 0.84);
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-family: var(--serif);
+  font-size: clamp(13px, 1.7vw, 15.5px);
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.codex-item small {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(244, 216, 160, 0.55);
+  flex: 0 0 auto;
+}
+
+.codex-item:hover {
+  background: rgba(255, 226, 170, 0.07);
+}
+
+.codex-item.active {
+  border-color: rgba(255, 224, 170, 0.4);
+  background: linear-gradient(90deg, rgba(255, 214, 140, 0.15), rgba(255, 214, 140, 0.03));
+  color: #fff4dd;
+}
+
+.codex-item.locked {
+  color: rgba(240, 228, 208, 0.34);
+  font-style: italic;
+}
+
+.codex-entry {
+  border-left: 1px solid rgba(255, 226, 170, 0.22);
+  padding: 4px 4px 8px 18px;
+  overflow: auto;
+  max-height: min(46vh, 430px);
+}
+
+.codex-entry-cat {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(244, 216, 160, 0.68);
+  margin-bottom: 6px;
+}
+
+#codex-entry-title {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(20px, 2.6vw, 28px);
+  color: #fdf0d4;
+  letter-spacing: 0.03em;
+}
+
+#codex-entry-text {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(14px, 1.9vw, 17.5px);
+  line-height: 1.66;
+  color: rgba(248, 238, 218, 0.9);
+}
+
+.codex-entry-hint {
+  margin-top: 14px;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(244, 216, 160, 0.6);
+}
+
+.cine-lead {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(13px, 1.8vw, 16px);
+  color: rgba(246, 232, 208, 0.76);
+}
+
+.cine-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  overflow: auto;
+}
+
+.cine-card {
+  appearance: none;
+  text-align: left;
+  border: 1px solid rgba(255, 224, 170, 0.28);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 196, 110, 0.14), rgba(10, 16, 18, 0) 60%),
+    rgba(10, 17, 19, 0.86);
+  padding: 16px;
+  color: #f8ecd4;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cine-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 224, 160, 0.7);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 190, 100, 0.14);
+}
+
+.cine-num {
+  font-family: var(--serif);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: rgba(246, 214, 160, 0.7);
+}
+
+.cine-card h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(18px, 2.2vw, 24px);
+  color: #fff1d6;
+  letter-spacing: 0.03em;
+}
+
+.cine-card .cine-sub {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(244, 216, 160, 0.7);
+}
+
+.cine-card p {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(246, 234, 214, 0.78);
+}
+
+.cine-card .cine-play {
+  margin-top: auto;
+  align-self: flex-start;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe7b8;
+  border-bottom: 1px solid rgba(255, 224, 160, 0.45);
+  padding-bottom: 2px;
+}
+
+@media (max-width: 720px) {
+  .codex-body {
+    grid-template-columns: 1fr;
+  }
+
+  .codex-entry {
+    border-left: 0;
+    border-top: 1px solid rgba(255, 226, 170, 0.22);
+    padding: 12px 2px 0;
+  }
+
+  .codex-list {
+    flex-direction: row;
+    overflow-x: auto;
+    max-height: none;
+  }
+
+  .codex-item {
+    flex: 0 0 auto;
+    max-width: 62vw;
+    border-bottom: 0;
+    border-color: rgba(255, 230, 190, 0.12);
+  }
+
+  .cine-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ------------------------------------------------------------------ Paneles */
 .panel {
   position: relative;

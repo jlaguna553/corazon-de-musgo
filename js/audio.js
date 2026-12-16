@@ -12,6 +12,8 @@ export class SoundEngine {
     this.step = 0;
     this.timer = null;
     this.mood = 0; // 0 = calma, 1 = jefe
+    this.tension = 0;
+    this._stepFlip = false;
     this.stepDur = 0.44;
     this.wind = null;
     this.windGain = null;
@@ -179,6 +181,30 @@ export class SoundEngine {
     );
     [130.8, 196, 261.6].forEach((f, i) => this._tone(f, f, 2.6, 0.12, 'sine', i * 0.05));
   }
+  footstep(region) {
+    if (!this.ctx) return;
+    const dark = region === 3;
+    this._stepFlip = !this._stepFlip;
+    const f = (dark ? 300 : 520) * (this._stepFlip ? 1 : 0.86);
+    this._noise(0.07, 0.05, 'lowpass', f, 0.7);
+    this._tone(dark ? 92 : 120, dark ? 70 : 84, 0.06, 0.03, 'sine');
+  }
+  heartbeat() {
+    this._tone(62, 42, 0.16, 0.2, 'sine');
+    this._tone(56, 38, 0.18, 0.14, 'sine', 0.17);
+  }
+  chime() {
+    this._tone(1174.66, 1174.66, 0.5, 0.08, 'sine');
+    this._tone(1567.98, 1567.98, 0.65, 0.06, 'sine', 0.09);
+  }
+  heavy() {
+    this._tone(150, 50, 0.26, 0.28, 'triangle');
+    this._noise(0.18, 0.24, 'bandpass', 700, 0.9);
+  }
+  setTension(v) {
+    const t = Number.isFinite(v) ? v : 0;
+    this.tension = Math.max(0, Math.min(1, t));
+  }
 
   // ---------- Música ----------
   startMusic() {
@@ -273,6 +299,23 @@ export class SoundEngine {
       osc.connect(g).connect(mg);
       osc.start(t);
       osc.stop(t + this.stepDur * 2.4);
+    }
+
+    // Capa de tensión: percusión y nota grave suave cuando hay peligro cerca
+    if (this.tension > 0.5) {
+      if (pos % 2 === 0) this._noise(0.05, 0.028 * this.tension, 'highpass', 4200, 0.8, 0, mg);
+      if (pos % 4 === 2) {
+        const low = ctx.createOscillator();
+        low.type = 'triangle';
+        low.frequency.setValueAtTime(midi(chord[1] - 12), t);
+        const lg = ctx.createGain();
+        lg.gain.setValueAtTime(0.0001, t);
+        lg.gain.exponentialRampToValueAtTime(0.05 * this.tension, t + 0.03);
+        lg.gain.exponentialRampToValueAtTime(0.0001, t + this.stepDur * 1.4);
+        low.connect(lg).connect(mg);
+        low.start(t);
+        low.stop(t + this.stepDur * 1.5);
+      }
     }
 
     // Pulso grave en modo jefe

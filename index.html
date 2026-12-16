@@ -21,6 +21,7 @@
       </div>
     </div>
 
+
     <div id="cinema" class="overlay hidden cinema-overlay">
       <video id="cinema-video" playsinline preload="auto"></video>
       <div class="cinema-top">
@@ -35,19 +36,22 @@
       <h1 class="logo">CORAZÓN<span class="logo-star">✦</span>DE MUSGO</h1>
       <div class="subtitle">CRÓNICAS DE LA CAPA ROJA</div>
       <div class="title-rule"><span></span><i>✦</i><span></span></div>
-      <p class="tagline">Un action-adventure pintado con código, niebla y lucecitas.</p>
+      <p class="tagline">Un cuento de luz enterrada, niebla y una capa que no se rinde.</p>
       <div class="btn-row">
         <button id="btn-new" class="btn">Nueva partida</button>
         <button id="btn-continue" class="btn ghost hidden">Continuar</button>
-        <button id="btn-how" class="btn ghost">Cómo jugar</button>
-        <button id="btn-gfx" class="btn ghost">Gráficos: 3D</button>
+        <button id="btn-codex" class="btn ghost compact">Códice</button>
+        <button id="btn-cine" class="btn ghost compact">Cine</button>
+        <button id="btn-how" class="btn ghost compact">Cómo jugar</button>
+        <button id="btn-gfx" class="btn ghost compact">Gráficos: 3D</button>
       </div>
       <div id="how-card" class="how-card hidden">
         <div class="how-row"><span class="kbd">WASD / Flechas</span><span>Moverse</span></div>
         <div class="how-row"><span class="kbd">Ratón</span><span>Apuntar: Nara gira hacia el cursor</span></div>
-        <div class="how-row"><span class="kbd">Espacio / J / Clic</span><span>Atacar en arco (mantén pulsado para encadenar)</span></div>
-        <div class="how-row"><span class="kbd">Shift / K</span><span>Esquivar (invulnerable un instante)</span></div>
+        <div class="how-row"><span class="kbd">Espacio / J / Clic</span><span>Atacar en arco: encadena 3 golpes (el tercero es un tajo amplio con asistencia de apuntado)</span></div>
+        <div class="how-row"><span class="kbd">Shift / K</span><span>Esquivar: invulnerable un instante; puedes encadenar ataque justo después</span></div>
         <div class="how-row"><span class="kbd">E / Enter</span><span>Interactuar: santuario, altares, monolitos, barrera</span></div>
+        <div class="how-row"><span class="kbd">C</span><span>Códice de Valdeluz: lore desbloqueado</span></div>
         <div class="how-row"><span class="kbd">Esc / P</span><span>Pausa</span></div>
         <div class="how-row"><span class="kbd">M</span><span>Silenciar / activar sonido</span></div>
         <div class="how-row"><span class="kbd">Gráficos</span><span>Alterna entre escena 3D (WebGL) y modo 2D (Canvas)</span></div>
@@ -82,6 +86,7 @@
         <p class="panel-body small">El bosque espera.</p>
         <div class="btn-col">
           <button id="btn-resume" class="btn">Continuar</button>
+          <button id="btn-pause-codex" class="btn ghost">Códice de Valdeluz</button>
           <button id="btn-pause-gfx" class="btn ghost">Gráficos: 3D</button>
           <button id="btn-pause-mute" class="btn ghost">Sonido: activado</button>
           <button id="btn-quit" class="btn ghost">Volver al título</button>
@@ -96,6 +101,43 @@
         <div class="btn-col">
           <button id="btn-respawn" class="btn">Despertar en el santuario</button>
           <button id="btn-dead-title" class="btn ghost">Volver al título</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="codex-screen" class="overlay hidden codex-overlay">
+      <div class="panel codex-panel">
+        <div class="codex-head">
+          <div>
+            <div class="panel-kicker">Memoria de Valdeluz</div>
+            <h2 class="panel-title left">Códice</h2>
+          </div>
+          <div class="codex-progress"><span id="codex-count">0 / 0</span><small>entradas recuperadas</small></div>
+        </div>
+        <div id="codex-tabs" class="codex-tabs"></div>
+        <div class="codex-body">
+          <div id="codex-list" class="codex-list"></div>
+          <div class="codex-entry">
+            <div class="codex-entry-cat" id="codex-entry-cat"></div>
+            <h3 id="codex-entry-title"></h3>
+            <p id="codex-entry-text"></p>
+            <div class="codex-entry-hint" id="codex-entry-hint"></div>
+          </div>
+        </div>
+        <div class="btn-row center">
+          <button id="btn-codex-close" class="btn">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="cine-screen" class="overlay hidden cine-overlay">
+      <div class="panel cine-panel">
+        <div class="panel-kicker">Cinemáticas de la Capa Roja</div>
+        <h2 class="panel-title left">Cine</h2>
+        <p class="cine-lead">Tres ventanas a la leyenda de Valdeluz, creadas en Blender. Vuelve a verlas cuando quieras.</p>
+        <div id="cine-grid" class="cine-grid"></div>
+        <div class="btn-row center">
+          <button id="btn-cine-close" class="btn">Cerrar</button>
         </div>
       </div>
     </div>
