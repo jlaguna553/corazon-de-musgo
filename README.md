@@ -8,6 +8,23 @@ Action-adventure web jugable en el navegador, con **arte 2D de cuento pintado** 
 **Repositorio:** https://github.com/jlaguna553/corazon-de-musgo
 **Diseño de niveles, personajes, mobs y jefes:** [docs/diseno_niveles_personajes_mobs_jefes_v0.5.md](docs/diseno_niveles_personajes_mobs_jefes_v0.5.md)
 **Cambios v0.5:** [docs/cambios_v0.5_2d_emma_jefe_itt.md](docs/cambios_v0.5_2d_emma_jefe_itt.md)
+**Cambios v0.6 (escenario + personaje 3D):** [docs/cambios_v0.6_escenario_personaje_3d.md](docs/cambios_v0.6_escenario_personaje_3d.md) · [art_pipeline/README.md](art_pipeline/README.md)
+
+---
+
+## Novedades v0.6 — Escenario «Ruinas del Estanque» y pipeline de personaje 3D
+
+Siguiendo dos videos de **Mottion** (cómo un artista hace un mapa de juego con IA paso a paso y cómo modela un personaje anime funcional), replicamos su flujo en un escenario 2D jugable y en un pipeline reproducible:
+
+- **Nuevo escenario 2D interactivo**: [escenario.html](escenario.html) («Ruinas del Estanque», accesible desde el botón **Escenario** del título y de la pausa). Diorama de 26 × 14,6 m con **cámara 35° / giro 45° / FOV 15°**, con tres etapas conmutables: **Concepto** (hoja de 4 ideas + placa pintada), **Bloqueo** (plano en metros y grayblock) y **Escena final** (motor 2D: agua con ondas y destellos enmascarados, cascada con espuma, rayos de sol, polen, pétalos, luciérnagas, orden por profundidad, fade de props, zona caminable y clic/toque para caminar).
+- **Emma camina de verdad** por el claro (WASD/flechas o clic/toque), alterna frente/espalda y se oculta tras los props según la profundidad.
+- **Modelo 3D de Emma**: ilustración → **Hunyuan3D-2 local** (low-VRAM, 14k caras, textura PBR 1024) → **rig y animaciones por código en Blender** (`Idle`, `Caminar`, `Saludar`) → GLB con 24 canales por clip, visibles en el **visor 3D** (Three.js + GLTFLoader añadido al vendor). También se modelaron 5 props (árbol, farol, brasero, santuario, roca); los faroles y la roca se integraron al diorama como sprites 3D→2D y el árbol como recorte pintado.
+- **Pipeline reproducible en `art_pipeline/`**: concepto y placa (FLUX.1-schnell), objetos y Emma (SD 1.5 dreamlike local), recorte `rembg`, Hunyuan3D-2mini, render de sprites en Blender (35°/45°), rig por código, plano en metros y máscaras. Todo documentado en [art_pipeline/README.md](art_pipeline/README.md) y [docs/cambios_v0.6_escenario_personaje_3d.md](docs/cambios_v0.6_escenario_personaje_3d.md).
+- **Nano Banana**: no tenía cuota disponible en esta máquina (Antigravity: cuota de modelo agotada con Gemini y 429 en su herramienta de imagen con Claude; Gemini CLI con OAuth caducado; ZeroGPU de Hugging Face agotó el cupo anónimo tras 2 imágenes). El lote se completó con FLUX.1-schnell (escena + 4 conceptos) y SD 1.5 local (Emma y objetos), sin pagar nada; los prompts quedan listos para regenerar con Nano Banana.
+
+| Escena final en el motor | Modelo 3D de Emma (visor) | Plano en metros y bloqueo |
+| --- | --- | --- |
+| ![Escena final](assets/escena_ruinas/escenario_final.jpg) | ![Modelo 3D de Emma](assets/escena_ruinas/escenario_modelo3d.jpg) | ![Plano y grayblock](assets/escena_ruinas/plano_grayblock.jpg) |
 
 ---
 
@@ -115,6 +132,8 @@ corazon-de-musgo/
 └── assets/             # Portada, gameplay, mapa, fotogramas de cinemáticas y jefe
 ```
 
+Añadido en v0.6: `escenario.html`, `css/escenario.css`, `js/escenario.js` (diorama interactivo y visor 3D), `models/` (Emma rigada + props GLB), `assets/escena_ruinas/` (placa, plano, máscaras, sprites y proceso), `art_pipeline/` (scripts del pipeline) y addons de Three.js `GLTFLoader`, `BufferGeometryUtils` y `SkeletonUtils` en `vendor/three/addons/`.
+
 No hay dependencias externas en tiempo de ejecución ni paso de build: son módulos ES que el navegador carga directamente (Three.js va incluido en `vendor/`).
 
 ## Ejecutar en local
@@ -124,7 +143,7 @@ python -m http.server 8765
 # o: npx serve .
 ```
 
-Abre `http://localhost:8765` (2D por defecto). `?render=3d` fuerza el modo 3D experimental; `?skipcinema=1` omite las cinemáticas.
+Abre `http://localhost:8765` (2D por defecto). `?render=3d` fuerza el modo 3D experimental; `?skipcinema=1` omite las cinemáticas. El escenario **Ruinas del Estanque** está en `http://localhost:8765/escenario.html` (o botón **Escenario** en el título).
 
 ## Regenerar las cinemáticas 2D
 
@@ -160,6 +179,8 @@ npx vercel deploy --prod
 - **Cinemáticas 2D**: `intro_juego`, `intro_emma`, `intro_jefe` presentes y con audio; galería Cine reproduce `intro_emma.mp4`, vuelve a la galería; Saltar en la intro va directo al prólogo; intro del jefe → diálogo → combate.
 - **Móvil táctil 2D** (412×915): botones, tocar minimapa abre el Mapa, pausa → Códice; sin errores.
 - **3D opcional**: carga, parte nueva, farol y combate de jefe sin errores (experimental).
+- **v0.6 escenario**: `test_escenario2.mjs` — carga del diorama, movimiento con teclado (146 px en 1,2 s), clic a destino, etapas Concepto/Bloqueo/Final, visor 3D con clips `Idle/Caminar/Saludar`, móvil 412×915 sin desbordes, botón Escenario del título y vuelta al juego; 0 errores y 0 requests fallidos.
+- **v0.6 pipeline**: Hunyuan3D-2mini local generó 6 GLB (Emma 14k caras + 5 props) y Blender exportó sprites y el rig animado; verificado en el GLB (`animations`: Caminar, Idle, Saludar) y en el visor Three.js.
 - **Nota honesta de rendimiento**: las pruebas corren con rasterizado software; falta medir FPS en GPU física y móvil real.
 
 ## Notas de diseño

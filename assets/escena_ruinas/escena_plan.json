@@ -1,0 +1,307 @@
+{
+  "title": "Ruinas del Estanque",
+  "subtitle": "Pradera de Valdeluz · El Jardín que Recuerda",
+  "version": "0.6",
+  "camera": {
+    "elevation_deg": 35,
+    "yaw_deg": 45,
+    "fov_deg": 15
+  },
+  "meters": {
+    "width": 26.0,
+    "height": 14.6,
+    "emma": 1.66
+  },
+  "layers": [
+    "terreno",
+    "manchas de musgo",
+    "objetos 3D",
+    "agua animada",
+    "cascada",
+    "caja de luz",
+    "partículas"
+  ],
+  "walk_polygon": [
+    [
+      0.09,
+      0.86
+    ],
+    [
+      0.14,
+      0.73
+    ],
+    [
+      0.21,
+      0.665
+    ],
+    [
+      0.27,
+      0.6
+    ],
+    [
+      0.3,
+      0.52
+    ],
+    [
+      0.335,
+      0.445
+    ],
+    [
+      0.42,
+      0.375
+    ],
+    [
+      0.5,
+      0.345
+    ],
+    [
+      0.56,
+      0.36
+    ],
+    [
+      0.615,
+      0.44
+    ],
+    [
+      0.66,
+      0.475
+    ],
+    [
+      0.735,
+      0.515
+    ],
+    [
+      0.8,
+      0.5
+    ],
+    [
+      0.9,
+      0.495
+    ],
+    [
+      0.955,
+      0.555
+    ],
+    [
+      0.975,
+      0.65
+    ],
+    [
+      0.94,
+      0.745
+    ],
+    [
+      0.87,
+      0.81
+    ],
+    [
+      0.8,
+      0.9
+    ],
+    [
+      0.7,
+      0.965
+    ],
+    [
+      0.55,
+      0.975
+    ],
+    [
+      0.36,
+      0.975
+    ],
+    [
+      0.18,
+      0.96
+    ],
+    [
+      0.075,
+      0.94
+    ]
+  ],
+  "obstacles": [
+    {
+      "x": 0.652,
+      "y": 0.412,
+      "r": 0.078,
+      "why": "Estanque circular elevado"
+    },
+    {
+      "x": 0.846,
+      "y": 0.49,
+      "r": 0.06,
+      "why": "Puerta-cueva"
+    },
+    {
+      "x": 0.5,
+      "y": 0.385,
+      "r": 0.028,
+      "why": "Arco pequeño"
+    },
+    {
+      "x": 0.887,
+      "y": 0.665,
+      "r": 0.028,
+      "why": "Rocas"
+    },
+    {
+      "x": 0.897,
+      "y": 0.722,
+      "r": 0.022,
+      "why": "Rocas"
+    },
+    {
+      "x": 0.435,
+      "y": 0.765,
+      "r": 0.03,
+      "why": "Roca junto al estanque"
+    },
+    {
+      "x": 0.135,
+      "y": 0.72,
+      "r": 0.028,
+      "why": "Roca"
+    },
+    {
+      "x": 0.64,
+      "y": 0.632,
+      "r": 0.03,
+      "why": "Rocas del estanque"
+    }
+  ],
+  "props": [
+    {
+      "id": "arbol_aurora",
+      "name": "Árbol de Aurora (joven)",
+      "sprite": "props/arbol_aurora.png",
+      "x": 0.318,
+      "y": 0.605,
+      "h": 0.35,
+      "collider": 0.04
+    },
+    {
+      "id": "farol_1",
+      "name": "Farol de Aurora (3D)",
+      "sprite": "props/farol_aurora.png",
+      "x": 0.565,
+      "y": 0.53,
+      "h": 0.15,
+      "collider": 0.018
+    },
+    {
+      "id": "farol_2",
+      "name": "Farol de Aurora (3D)",
+      "sprite": "props/farol_aurora.png",
+      "x": 0.748,
+      "y": 0.655,
+      "h": 0.15,
+      "collider": 0.018
+    },
+    {
+      "id": "roca",
+      "name": "Roca de musgo (3D)",
+      "sprite": "props/roca_musgo.png",
+      "x": 0.295,
+      "y": 0.79,
+      "h": 0.09,
+      "collider": 0.03
+    }
+  ],
+  "water": {
+    "mask": "water_mask.png",
+    "walkmask": "walkmask.png",
+    "waterfall_poly": [
+      [
+        0.119,
+        0.332
+      ],
+      [
+        0.16,
+        0.332
+      ],
+      [
+        0.164,
+        0.37
+      ],
+      [
+        0.153,
+        0.425
+      ],
+      [
+        0.177,
+        0.455
+      ],
+      [
+        0.205,
+        0.475
+      ],
+      [
+        0.196,
+        0.502
+      ],
+      [
+        0.152,
+        0.492
+      ],
+      [
+        0.135,
+        0.455
+      ],
+      [
+        0.132,
+        0.395
+      ]
+    ],
+    "ponds": [
+      {
+        "name": "Estanque del Oeste",
+        "x": 0.195,
+        "y": 0.565,
+        "rx": 0.1,
+        "ry": 0.105
+      },
+      {
+        "name": "Estanque del Claro",
+        "x": 0.642,
+        "y": 0.78,
+        "rx": 0.155,
+        "ry": 0.145
+      },
+      {
+        "name": "Estanque circular",
+        "x": 0.655,
+        "y": 0.415,
+        "rx": 0.062,
+        "ry": 0.058
+      }
+    ]
+  },
+  "levels": [
+    {
+      "name": "Terraza alta noroeste",
+      "height_m": 2.2,
+      "note": "muros de musgo, copas y arbolado; no transitable"
+    },
+    {
+      "name": "Arco norte y montaña del este",
+      "height_m": 1.2,
+      "note": "arco de piedra, puerta-cueva y cúpula de musgo"
+    },
+    {
+      "name": "Claro y sendero principal",
+      "height_m": 0.0,
+      "note": "zona de juego, caminos de tierra y escalinata"
+    },
+    {
+      "name": "Estanques",
+      "height_m": -0.4,
+      "note": "dos estanques del claro (3 masas contando el circular) y cascada de 1,8 m"
+    }
+  ],
+  "credits": {
+    "concepto_escena": "FLUX.1-schnell (Space público HF) · respaldo de Nano Banana sin cuota",
+    "modelos_3d": "Hunyuan3D-2 local (mini turbo, low-VRAM) + horneado UV xatlas",
+    "sprites": "Blender 5.2 headless · cámara ortográfica 35°/45°",
+    "personaje_3d": "Hunyuan3D-2 + rig y animaciones por código en Blender"
+  }
+}

@@ -14,3 +14,8 @@ blender_frames/
 
 blender_frames2d/
 blender_audio/
+
+art_pipeline/out/
+art_pipeline/out_cut/
+art_pipeline/out_local/
+art_pipeline/__pycache__/

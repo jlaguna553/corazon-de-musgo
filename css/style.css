@@ -1083,3 +1083,8 @@ body {
     padding: 12px 22px;
   }
 }
+
+
+/* enlaces con apariencia de botón (acceso al Escenario 2D) */
+a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.btn-row { flex-wrap: wrap; }

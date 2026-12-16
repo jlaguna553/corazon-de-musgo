@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ruinas del Estanque — Escenario de Corazón de Musgo</title>
+  <meta name="description" content="Escenario 2D pintado de Corazón de Musgo: concepto, plano en metros, motor 2D con agua y luz animadas, props 3D Hunyuan3D y Emma." />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="css/escenario.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="stage-bar">
+    <a class="back-link" href="index.html">← Volver al juego</a>
+    <div class="stage-brand">
+      <div class="kicker">CORAZÓN DE MUSGO · ESCENARIO 2D</div>
+      <h1>Ruinas del Estanque</h1>
+    </div>
+    <div class="stage-chips">
+      <span>Pradera de Valdeluz</span>
+      <span>Cámara 35° · 45°</span>
+      <span>1280×720</span>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <section class="stage-frame" id="stage-frame" aria-label="Escenario interactivo Ruinas del Estanque">
+      <canvas id="stage-canvas" width="1280" height="720"></canvas>
+      <div class="hud-top">
+        <div class="hud-badge">
+          <strong>RUINAS DEL ESTANQUE</strong>
+          <small id="hud-sub">El Jardín que Recuerda · 26 × 14,6 m</small>
+        </div>
+        <div class="hud-actions">
+          <div class="mode-switch" role="group" aria-label="Etapas de la escena">
+            <button type="button" class="mode-btn" data-mode="concept" title="Concepto pintado (tecla 1)">Concepto</button>
+            <button type="button" class="mode-btn" data-mode="blocking" title="Plano en metros y formas grises (tecla 2)">Bloqueo</button>
+            <button type="button" class="mode-btn is-active" data-mode="final" title="Escena final en el motor 2D (tecla 3)">Escena final</button>
+          </div>
+          <button type="button" class="chip-btn" id="btn-sound" aria-pressed="false">Sonido</button>
+        </div>
+      </div>
+
+      <div class="hud-caption" id="hud-caption"></div>
+
+      <div class="hud-bottom">
+        <div class="hud-status" id="hud-status">Cargando el claro…</div>
+        <div class="hud-hint">WASD / flechas · clic o toca el suelo para caminar · 1 2 3 cambian de etapa</div>
+      </div>
+
+      <div class="stage-loading" id="stage-loading">
+        <div class="spinner"></div>
+        <span>Tejiendo las Ruinas del Estanque…</span>
+      </div>
+    </section>
+
+    <section class="process">
+      <div class="process-head">
+        <div>
+          <div class="kicker">CÓMO SE HIZO · FLUJO PROFESIONAL REPLICADO</div>
+          <h2>Del concepto al claro jugable</h2>
+        </div>
+        <p class="process-lead">
+          Replicamos el flujo del video del mapa: primero el <strong>concepto pintado</strong> con una cámara de juego isométrica
+          (35° de elevación, 45° de giro), luego el <strong>plano en metros y el bloqueo en grises</strong>, después las
+          <strong>texturas</strong>, los <strong>objetos en 3D</strong> con Hunyuan3D y, al final, el <strong>agua, la cascada, la luz y la oclusión por código</strong>
+          en nuestro propio motor 2D. La construcción del personaje sigue el segundo video: hojas de personaje → modelo 3D con Hunyuan3D →
+          rig y animación por código en Blender → visor en el navegador.
+        </p>
+      </div>
+
+      <ol class="steps-grid">
+        <li class="step-card">
+          <span class="step-n">01</span>
+          <img src="assets/escena_ruinas/proceso_concepto.jpg" alt="Hoja de cuatro conceptos de escenario pintados a mano" loading="lazy" />
+          <h3>Concepto (4 ideas)</h3>
+          <p>Cuatro miniaturas pintadas con la misma cámara de juego; elegimos la del estanque, el arco y la cascada. Pincelada suave, poca perspectiva, luz cálida y sombras frías.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-n">02</span>
+          <img src="assets/escena_ruinas/plano_grayblock.jpg" alt="Plano en metros con formas grises, rejilla y etiquetas" loading="lazy" />
+          <h3>Plano en metros y bloqueo</h3>
+          <p>La escena se mide como un diorama de 26 × 14,6 m: terrazas a +2,2 m y +1,2 m, claro a 0 m, estanques a −0,4 m y una cascada de 1,8 m. El grayblock decide dónde camina Emma antes de pintar nada.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-n">03</span>
+          <img src="assets/escena_ruinas/proceso_texturas.jpg" alt="Muestras de texturas pintadas: césped, sendero, musgo, agua, hojas, cascada, flores y arco" loading="lazy" />
+          <h3>Texturas y materiales pintados</h3>
+          <p>Césped, sendero de tierra, muros de piedra con musgo, agua turquesa, hojas, flores y espuma de cascada: familias de color coherentes para que todo el claro parezca pintado por la misma mano.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-n">04</span>
+          <img src="assets/escena_ruinas/proceso_modelos.jpg" alt="Renders de los modelos 3D de objetos y Emma generados con Hunyuan3D y renderizados en Blender" loading="lazy" />
+          <h3>Objetos → Hunyuan3D → sprite</h3>
+          <p>Los props nacen como ilustraciones aisladas, se convierten en modelos 3D con <strong>Hunyuan3D-2</strong> local (low-VRAM, 6 GB) y Blender los renderiza con la cámara del juego (35°/45°) a sprites PNG con transparencia. Con esta configuración ligera (mini turbo, 5 pasos) los objetos complejos salen redondeados: los <strong>faroles y la roca</strong> se integraron al diorama, el <strong>árbol</strong> se incorporó como recorte pintado y el resto queda como prueba del pipeline.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-n">05</span>
+          <img src="assets/escena_ruinas/proceso_emma.jpg" alt="Hojas de personaje de Emma: frente, espalda y alternativas" loading="lazy" />
+          <h3>Emma: personaje y modelo 3D</h3>
+          <p>Hoja de personaje (frente, espalda, expresiones) → malla con Hunyuan3D → esqueleto, cola de capa y animaciones (Idle, Caminar, Saludar) creadas por código en Blender. Ábrelo en «Ver modelo 3D».</p>
+        </li>
+        <li class="step-card">
+          <span class="step-n">06</span>
+          <img src="assets/escena_ruinas/escena_base.jpg" alt="Escena pintada final de las Ruinas del Estanque" loading="lazy" />
+          <h3>Motor 2D: capas, agua y luz</h3>
+          <p>La placa pintada es el terreno; encima, por código: ondas y destellos en los estanques, la cascada con espuma, polen, pétalos y luciérnagas, rayos de sol, orden por profundidad y oclusión al pasar detrás de los props. Emma camina de verdad sobre la zona válida.</p>
+        </li>
+      </ol>
+
+      <div class="note-card">
+        <h3>Nota honesta sobre las herramientas de imagen</h3>
+        <p>
+          El video usa ChatGPT y Nano Banana para los conceptos y texturas. En este equipo <strong>Nano Banana no tenía cuota disponible</strong> al generar:
+          Antigravity respondió <em>«Baseline model quota reached»</em> con Gemini y, al cambiar a Claude, su herramienta de imagen devolvió <em>429 RESOURCE_EXHAUSTED</em>;
+          Gemini CLI tenía el OAuth caducado y los Spaces de ZeroGPU agotaron el cupo anónimo tras dos imágenes. Por eso el lote se completó con
+          <strong>FLUX.1-schnell</strong> (Space público de Hugging Face) para la escena y el concepto, y con un <strong>SD 1.5 dreamlike local</strong> (RTX 4050) para Emma y los props.
+          Los scripts de <code>art_pipeline/</code> dejan el flujo listo para regenerar cualquier imagen con Nano Banana cuando vuelva la cuota.
+        </p>
+        <p>
+          Hunyuan3D-2, el horneado de texturas, Blender headless, el rig por código (esqueleto raíz–columna–cabeza–brazos–piernas–capa, acciones Idle/Caminar/Saludar) y el motor 2D sí son los reales y quedaron reproducibles en el repositorio (<code>art_pipeline/</code>). El límite de esta máquina es la calidad del modelo local (6 GB de VRAM): las mallas salen estilizadas y redondeadas; con Hunyuan3D en la nube o Nano Banana para vistas múltiples se afinaría el detalle.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal hidden" id="model-modal" role="dialog" aria-modal="true" aria-labelledby="model-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="kicker">PERSONAJE 3D FUNCIONAL · HUNYUAN3D + BLENDER</div>
+          <h2 id="model-title">Emma · modelo 3D</h2>
+        </div>
+        <button type="button" class="modal-close" id="model-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="viewer-body">
+        <div id="viewer3d"><canvas id="viewer3d-canvas"></canvas></div>
+        <div class="viewer-side">
+          <p>Malla generada con <strong>Hunyuan3D-2 local</strong> a partir de la ilustración de Emma, con textura PBR horneada por proyección UV (xatlas).
+            El esqueleto, los pesos y las animaciones se crearon <strong>por código en Blender</strong> y se exportaron a GLB.</p>
+          <div class="viewer-actions">
+            <button type="button" class="chip-btn is-active" data-action="idle">Idle</button>
+            <button type="button" class="chip-btn" data-action="walk">Caminar</button>
+            <button type="button" class="chip-btn" data-action="spin">Girar</button>
+          </div>
+          <div class="viewer-status" id="viewer-status">Cargando models/emma.glb…</div>
+          <ul class="viewer-list">
+            <li>GLB ligero (~14k caras, textura 1024).</li>
+            <li>Pivote en los pies, escala de sprite de juego.</li>
+            <li>Si el navegador bloquea WebGL, se muestra el render de Blender.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/escenario.js"></script>
+</body>
+</html>
