@@ -2,6 +2,8 @@
 
 Action-adventure web jugable en el navegador: explora los cuatro biomas de Valdeluz, reúne las 16 Esquirlas de Aurora, enciende los altares y enfrenta al **Guardián de Musgo**. La escena es **3D real (Three.js / WebGL)** con un modo **2D Canvas** alternativo, y todo el arte, la música y los textos son procedurales y originales.
 
+Dirección artística **estilizada de inspiración indie** (Hollow Knight / Hades): sombreado toon por bandas, contornos de tinta, bloom y etalonaje, santuario con aguja y emblema flotante, y **dos cinemáticas hechas en Blender** (introducción del juego y aparición del jefe) integradas en la partida.
+
 ![Portada de Corazón de Musgo](assets/cover.jpg)
 
 **Demo en Vercel:** https://corazon-de-musgo.vercel.app
@@ -9,6 +11,22 @@ Action-adventure web jugable en el navegador: explora los cuatro biomas de Valde
 **Análisis de calidad y brechas:** [docs/analisis_calidad_deepseek_1214.md](docs/analisis_calidad_deepseek_1214.md)
 
 ---
+
+## Novedades de la versión 0.3 (arte indie + cinemáticas Blender)
+
+- **Nuevo look 3D estilizado**: materiales toon con 4 bandas de luz, contornos oscuros al estilo ilustración en árboles, rocas, arbustos, Nara, enemigos y jefe; bloom real con `EffectComposer` + `UnrealBloomPass`, pase de etalonaje (saturación/contraste/viñeta) y antialiasing FXAA.
+- **Modelos pulidos**: Nara con capucha, hombreras, tabardo con emblema, capa en dos capas, cintas al viento, cinturón y espada con runa luminosa; larvas con cresta de espinas, antenas, colmillos y ojos; esporero con pétalos, espinas y bulbo brillante; **Guardián de Musgo** rehecho con cuerpo de roca facetada, musgo, flores y setas luminosas, **astas ramificadas con brotes**, cuencas y ojos rojos, núcleo turquesa en el pecho, brazos con garras y enredaderas.
+- **Animaciones del jefe**: respiración y vaivén en reposo, anticipación del golpe (se yergue, alza los brazos, se inclina atrás, le brillan ojos y núcleo), golpe con caída y aplastamiento, **rugido de cambio de fase** con brazos abiertos y temblor, squash al recibir daño y desvanecimiento con giro al ser derrotado.
+- **Santuario, altares y monolitos** enriquecidos: aguja, emblema dorado flotante, estandartes, anillo de runas, orbes que orbitan el cristal del altar y runas flotantes sobre los monolitos.
+- **Cinemáticas hechas en Blender 5.2** (EEVEE, scripting Python reproducible en `blender/`):
+  - `videos/intro_juego.mp4` (10,5 s): travelling hacia el santuario entre luciérnagas y esquirlas, Nara caminando con su capa roja y rótulos de prólogo hasta el título.
+  - `videos/intro_jefe.mp4` (6,5 s): el claro nocturno, la lluvia, Nara plantando cara y el Guardián irguiéndose con ojos rojos, golpe de brazo y título.
+  - Postproceso con PIL/numpy (bloom, etalonaje, viñeta, lluvia, grano y tipografía Georgia) y **banda sonora procedural** (drone, pads, campanas, rugido y golpes).
+- **Integración en el juego**: la intro se reproduce al pulsar *Nueva partida* y la del jefe al entrar por primera vez en el claro; ambas se pueden **saltar** (botón, clic o E/Esc/Enter/Espacio) y el flujo sigue al prólogo/combate. `?skipcinema=1` las omite (útil para pruebas).
+
+| Cinemática de introducción | Cinemática del jefe |
+| --- | --- |
+| ![Intro](assets/cinema_intro.jpg) | ![Jefe](assets/cinema_boss.jpg) |
 
 ## Novedades de la versión 0.2 (3D + orientación)
 
@@ -79,9 +97,14 @@ corazon-de-musgo/
 │   ├── audio.js        # Música y efectos procedurales (WebAudio)
 │   ├── story.js        # Textos, historia, pistas y controles
 │   └── utils.js        # Ruido, RNG, matemáticas y utilidades de canvas
-├── vendor/three/       # Three.js r187 + BufferGeometryUtils (MIT)
+├── vendor/three/       # Three.js r187 + addons de postproceso (MIT)
+├── videos/             # Cinemáticas MP4 (intro del juego y del jefe)
+├── blender/            # Scripts reproducibles de las cinemáticas
+│   ├── cinematics.py       # Escenas, modelos y animación por frame (EEVEE)
+│   ├── post_cinematics.py  # Bloom, etalonaje, lluvia y rótulos
+│   └── make_audio.py       # Bandas sonoras procedurales (numpy/WAV)
 ├── docs/               # Análisis de calidad y brechas
-└── assets/             # Portada y capturas (escritorio y móvil)
+└── assets/             # Portada, capturas y fotogramas de las cinemáticas
 ```
 
 No hay dependencias externas en tiempo de ejecución ni paso de build: son módulos ES que el navegador carga directamente (Three.js va incluido en `vendor/`).
@@ -100,6 +123,26 @@ npx serve .
 
 Abre `http://localhost:8765`. Para forzar un modo: `http://localhost:8765/?render=2d`.
 
+## Regenerar las cinemáticas (Blender)
+
+Requisitos: Blender 5.2 LTS, FFmpeg y el Python del proyecto (numpy + Pillow).
+
+```powershell
+# 1) frames 1280x720 a 24 fps (aprox. 5 min en total)
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python blender\cinematics.py -- intro
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python blender\cinematics.py -- boss
+# 2) audio procedural
+.venv\Scripts\python.exe blender\make_audio.py
+# 3) postproceso (bloom, color, lluvia, rótulos)
+.venv\Scripts\python.exe blender\post_cinematics.py intro
+.venv\Scripts\python.exe blender\post_cinematics.py boss
+# 4) montaje MP4 con audio
+ffmpeg -y -framerate 24 -i blender_frames\intro_post\%04d.jpg -i blender_frames\intro_audio.wav -c:v libx264 -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest -movflags +faststart videos\intro_juego.mp4
+ffmpeg -y -framerate 24 -i blender_frames\boss_post\%04d.jpg -i blender_frames\boss_audio.wav -c:v libx264 -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest -movflags +faststart videos\intro_jefe.mp4
+```
+
+`blender_frames/` es caché de trabajo y no se sube al repositorio ni a Vercel.
+
 ## Desplegar en Vercel
 
 Es un sitio estático, sin build ni variables de entorno:
@@ -115,6 +158,7 @@ npx vercel deploy --prod
 - **Prueba táctil móvil** (844×390, `hasTouch`): joystick y botón de ataque funcionan; también sin errores.
 - **Prueba responsiva** (412×915 vertical táctil): el lienzo llena la pantalla (412×915 lógicos), HUD y botones legibles; joystick mueve a Nara; al rotar a 915×412 se recalcula a 1077×485 sin errores; escritorio 1280×720 sigue en 960×540. Probado en 3D y 2D.
 - **Orientación verificada**: giro (yaw) 0°, ±90° y 180° según la dirección, con capturas de frente, espalda y perfiles.
+- **Cinemáticas**: reproducción real del MP4 dentro del juego (1280×720, con sonido), final natural de la intro → panel de prólogo, cinemática del jefe → salto con E → diálogo → combate. Sin errores.
 
 > Nota honesta sobre rendimiento: las pruebas automatizadas corren con WebGL por software (sin GPU), donde los fps no son representativos. Falta medir en GPU real y en móvil físico; por eso existe la degradación automática de calidad.
 

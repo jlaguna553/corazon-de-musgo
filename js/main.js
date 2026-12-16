@@ -150,6 +150,14 @@ class Game {
     this.lightCtx = null;
     this.renderer3d = null;
     this.renderMode = '3d';
+    this.skipCinema = false;
+    try {
+      const cp = new URLSearchParams(window.location.search);
+      this.skipCinema = cp.get('skipcinema') === '1' || cp.get('cinema') === '0';
+    } catch (e) {
+      this.skipCinema = false;
+    }
+    this.cinema = { active: false, onDone: null, kind: null };
     try {
       const params = new URLSearchParams(window.location.search);
       const qp = params.get('render');
@@ -194,6 +202,10 @@ class Game {
       btnGfx: $('btn-gfx'),
       btnPauseGfx: $('btn-pause-gfx'),
       howCard: $('how-card'),
+      cinema: $('cinema'),
+      cinemaVideo: $('cinema-video'),
+      btnSkipCinema: $('btn-skip-cinema'),
+      cinemaLoading: $('cinema-loading'),
     };
     $('btn-new').addEventListener('click', () => this.onNewClick());
     $('btn-continue').addEventListener('click', () => this.onContinueClick());
@@ -208,6 +220,19 @@ class Game {
     $('btn-ending-title').addEventListener('click', () => this.quitToTitle());
     if (this.ui.btnGfx) this.ui.btnGfx.addEventListener('click', () => this.toggleRenderMode());
     if (this.ui.btnPauseGfx) this.ui.btnPauseGfx.addEventListener('click', () => this.toggleRenderMode());
+    this.ui.btnSkipCinema.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.skipCinemaNow();
+    });
+    this.ui.cinemaVideo.addEventListener('click', () => this.skipCinemaNow());
+    this.ui.cinemaVideo.addEventListener('playing', () => this.ui.cinemaLoading.classList.add('hidden'));
+    this.ui.cinemaVideo.addEventListener('ended', () => this.finishCinema());
+    this.ui.cinemaVideo.addEventListener('error', () => {
+      if (this.cinema && this.cinema.active) this.finishCinema();
+    });
+    this.ui.cinemaVideo.addEventListener('stalled', () => {
+      if (this.cinema && this.cinema.active) this.ui.cinemaLoading.classList.remove('hidden');
+    });
     this.ui.dialogue.addEventListener('click', () => {
       if (this.state === 'dialogue') this.advanceDialogue();
     });
@@ -228,6 +253,10 @@ class Game {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
       if (k === 'KeyM' && !e.repeat) {
         this.toggleMute();
+        return;
+      }
+      if (this.state === 'cinema') {
+        if ((k === 'Escape' || k === 'Enter' || k === 'Space' || k === 'KeyE') && !e.repeat) this.skipCinemaNow();
         return;
       }
       if (this.state === 'dialogue') {
@@ -565,15 +594,98 @@ class Game {
   }
 
   // ------------------------------------------------------------------ flujo
-  onNewClick() {
-    this.audio.ensure();
-    this.audio.startMusic();
+  showIntroPanel() {
     this.hideOverlays();
     this.state = 'intro';
     this.ui.introTitle.textContent = STORY.introTitle;
     this.ui.introText.innerHTML = STORY.intro.map((p) => `<p>${p}</p>`).join('');
     this.ui.introHint.textContent = STORY.introHint;
     this.ui.intro.classList.remove('hidden');
+  }
+
+  onNewClick() {
+    this.audio.ensure();
+    this.hideOverlays();
+    const goIntro = () => {
+      this.audio.ensure();
+      this.audio.startMusic();
+      this.showIntroPanel();
+    };
+    if (this.skipCinema) {
+      goIntro();
+      return;
+    }
+    this.playCinema('intro', goIntro);
+  }
+
+  playCinema(kind, onDone) {
+    if (this.skipCinema) {
+      onDone();
+      return;
+    }
+    const v = this.ui.cinemaVideo;
+    this.cinema = { active: true, onDone, kind };
+    this.state = 'cinema';
+    this.input.keys.clear();
+    this.input.mouse.down = false;
+    this.input.attackHeld = false;
+    this.input.joy.active = false;
+    this.input.joy.dx = 0;
+    this.input.joy.dy = 0;
+    this.input.touch.attack = false;
+    this.audio.stopMusic();
+    this.ui.cinemaLoading.classList.remove('hidden');
+    this.ui.cinema.classList.remove('hidden');
+    v.muted = false;
+    v.src = kind === 'boss' ? 'videos/intro_jefe.mp4' : 'videos/intro_juego.mp4';
+    try {
+      v.currentTime = 0;
+    } catch (e) {
+      /* ignore */
+    }
+    try {
+      v.load();
+    } catch (e) {
+      /* ignore */
+    }
+    const p = v.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        // Si el navegador bloquea el audio, se reproduce en silencio.
+        try {
+          v.muted = true;
+          const p2 = v.play();
+          if (p2 && p2.catch) p2.catch(() => this.finishCinema());
+        } catch (e) {
+          this.finishCinema();
+        }
+      });
+    }
+  }
+
+  skipCinemaNow() {
+    if (this.cinema && this.cinema.active) this.finishCinema();
+  }
+
+  finishCinema() {
+    if (!this.cinema || !this.cinema.active) return;
+    const cb = this.cinema.onDone;
+    this.cinema.active = false;
+    this.cinema.onDone = null;
+    const v = this.ui.cinemaVideo;
+    try {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    } catch (e) {
+      /* ignore */
+    }
+    this.ui.cinema.classList.add('hidden');
+    this.state = 'playing';
+    this.lastTs = 0;
+    this.audio.ensure();
+    if (cb) cb();
+    else this.audio.startMusic();
   }
 
   onContinueClick() {
@@ -864,12 +976,24 @@ class Game {
     this.input.joy.active = false;
     this.input.joy.dx = 0;
     this.input.joy.dy = 0;
-    if (this.flags.bossIntroSeen) {
-      this.startBossFight();
+    const proceed = () => {
+      if (this.bossFight.active || this.bossDefeated || !this.boss || !this.boss.alive) return;
+      if (this.flags.bossIntroSeen) {
+        this.startBossFight();
+        return;
+      }
+      this.flags.bossIntroSeen = true;
+      this.openDialogue(STORY.bossIntro.title, STORY.bossIntro.pages, () => this.startBossFight());
+    };
+    if (!this.flags.bossCinemaSeen && !this.skipCinema) {
+      this.flags.bossCinemaSeen = true;
+      this.playCinema('boss', () => {
+        this.audio.startMusic();
+        proceed();
+      });
       return;
     }
-    this.flags.bossIntroSeen = true;
-    this.openDialogue(STORY.bossIntro.title, STORY.bossIntro.pages, () => this.startBossFight());
+    proceed();
   }
 
   startBossFight() {

@@ -21,6 +21,15 @@
       </div>
     </div>
 
+    <div id="cinema" class="overlay hidden cinema-overlay">
+      <video id="cinema-video" playsinline preload="auto"></video>
+      <div class="cinema-top">
+        <span class="cinema-brand">CORAZÓN DE MUSGO</span>
+        <button id="btn-skip-cinema" class="btn ghost cinema-skip">Saltar ▸</button>
+      </div>
+      <div class="cinema-loading" id="cinema-loading">La niebla se abre…</div>
+    </div>
+
     <div id="title-screen" class="overlay hidden title-overlay">
       <div class="title-kicker">Un cuento de la Capa Roja</div>
       <h1 class="logo">CORAZÓN<span class="logo-star">✦</span>DE MUSGO</h1>
@@ -35,6 +44,7 @@
       </div>
       <div id="how-card" class="how-card hidden">
         <div class="how-row"><span class="kbd">WASD / Flechas</span><span>Moverse</span></div>
+        <div class="how-row"><span class="kbd">Ratón</span><span>Apuntar: Nara gira hacia el cursor</span></div>
         <div class="how-row"><span class="kbd">Espacio / J / Clic</span><span>Atacar en arco (mantén pulsado para encadenar)</span></div>
         <div class="how-row"><span class="kbd">Shift / K</span><span>Esquivar (invulnerable un instante)</span></div>
         <div class="how-row"><span class="kbd">E / Enter</span><span>Interactuar: santuario, altares, monolitos, barrera</span></div>

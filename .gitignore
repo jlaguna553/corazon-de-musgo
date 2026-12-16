@@ -8,3 +8,6 @@ shots/
 .env.*
 
 .vercel
+
+blender_frames/
+

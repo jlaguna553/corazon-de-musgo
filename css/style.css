@@ -151,11 +151,11 @@ body {
   font-size: clamp(30px, 5.6vw, 68px);
   line-height: 1.02;
   letter-spacing: 0.12em;
-  color: #fdf1d8;
-  text-shadow:
-    0 2px 0 rgba(60, 30, 20, 0.55),
-    0 6px 34px rgba(0, 0, 0, 0.75),
-    0 0 28px rgba(255, 214, 140, 0.18);
+  background: linear-gradient(180deg, #fff7e4 0%, #f6dfb0 46%, #d8b272 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(50, 24, 16, 0.6)) drop-shadow(0 8px 26px rgba(0, 0, 0, 0.7));
   display: flex;
     flex-wrap: wrap;
   align-items: center;
@@ -239,7 +239,7 @@ body {
 
 .btn {
   appearance: none;
-  border: 1px solid rgba(255, 232, 196, 0.52);
+  border: 1px solid rgba(255, 226, 174, 0.66);
   border-radius: 999px;
   padding: 11px 26px;
   min-width: 190px;
@@ -247,11 +247,14 @@ body {
   font-size: clamp(13px, 1.6vw, 16px);
   font-weight: 600;
   letter-spacing: 0.07em;
-  color: #fff6e6;
-  background: linear-gradient(180deg, rgba(202, 62, 54, 0.96) 0%, rgba(146, 36, 40, 0.97) 100%);
+  color: #fff8ea;
+  background:
+    linear-gradient(180deg, rgba(255, 214, 150, 0.24) 0%, rgba(255, 214, 150, 0) 46%),
+    linear-gradient(180deg, rgba(206, 62, 54, 0.97) 0%, rgba(134, 30, 36, 0.98) 100%);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 220, 190, 0.35);
+    0 6px 18px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(20, 8, 10, 0.6),
+    inset 0 1px 0 rgba(255, 230, 200, 0.42);
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
 }
@@ -319,6 +322,68 @@ body {
   font-style: italic;
 }
 
+/* ------------------------------------------------------------------ Cine (videos de Blender) */
+.cinema-overlay {
+  z-index: 30;
+  padding: 0;
+  background: #020405;
+  overflow: hidden;
+}
+
+#cinema-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  cursor: pointer;
+}
+
+.cinema-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top)) 18px 26px;
+  background: linear-gradient(180deg, rgba(2, 4, 6, 0.72), rgba(2, 4, 6, 0));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cinema-brand {
+  font-family: var(--serif);
+  font-size: clamp(10px, 1.6vw, 15px);
+  letter-spacing: 0.34em;
+  color: rgba(250, 232, 200, 0.82);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+.cinema-skip {
+  pointer-events: auto;
+  min-width: 0;
+  padding: 7px 16px;
+  font-size: clamp(11px, 1.5vw, 14px);
+  background: rgba(8, 12, 14, 0.55);
+}
+
+.cinema-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(14px, 2vw, 20px);
+  color: rgba(247, 236, 214, 0.72);
+  background: radial-gradient(ellipse at 50% 50%, #0a1214 0%, #020405 80%);
+  pointer-events: none;
+}
+
 /* ------------------------------------------------------------------ Paneles */
 .panel {
   position: relative;
@@ -326,15 +391,32 @@ body {
   max-height: 92%;
   overflow: auto;
   padding: clamp(20px, 3.4vw, 34px) clamp(20px, 3.6vw, 38px);
-  border-radius: 20px;
+  border-radius: 18px;
   background:
-    linear-gradient(180deg, rgba(16, 26, 26, 0.94) 0%, rgba(8, 14, 16, 0.95) 100%);
-  border: 1px solid rgba(255, 232, 196, 0.26);
+    radial-gradient(ellipse at 50% 0%, rgba(72, 54, 30, 0.22) 0%, rgba(16, 26, 26, 0) 55%),
+    linear-gradient(180deg, rgba(16, 26, 26, 0.95) 0%, rgba(8, 14, 16, 0.96) 100%);
+  border: 1px solid rgba(255, 224, 170, 0.34);
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(255, 240, 210, 0.1);
+    0 24px 60px rgba(0, 0, 0, 0.66),
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 226, 170, 0.07),
+    inset 0 1px 0 rgba(255, 240, 210, 0.12);
   animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
+
+.panel::before,
+.panel::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 226, 170, 0.5), transparent);
+  pointer-events: none;
+}
+
+.panel::before { top: 9px; }
+.panel::after { bottom: 9px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px) scale(0.985); }
