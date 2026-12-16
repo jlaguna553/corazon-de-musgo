@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Corazón de Musgo — Crónicas de la Capa Roja</title>
+  <meta name="description" content="Corazón de Musgo: action-adventure web de exploración, combate y jefe final, inspirado en un devlog de arte pictórico. Un juego original jugable en el navegador." />
+  <meta name="theme-color" content="#070d10" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23142a26'/%3E%3Cpath d='M32 10c8 10 8 22 0 32-8-10-8-22 0-32z' fill='%23f2d089'/%3E%3Cpath d='M32 22c10 2 16 10 16 22-10-1-16-9-16-22z' fill='%23c53a40'/%3E%3Cpath d='M32 22c-10 2-16 10-16 22 10-1 16-9 16-22z' fill='%2382c9a6'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game" width="960" height="540" aria-label="Juego Corazón de Musgo"></canvas>
+
+    <div id="loading" class="overlay solid">
+      <div class="loading-box">
+        <div class="loading-mark">✦</div>
+        <div id="loading-text">Tejiendo Valdeluz…</div>
+      </div>
+    </div>
+
+    <div id="title-screen" class="overlay hidden title-overlay">
+      <div class="title-kicker">Un cuento de la Capa Roja</div>
+      <h1 class="logo">CORAZÓN<span class="logo-star">✦</span>DE MUSGO</h1>
+      <div class="subtitle">CRÓNICAS DE LA CAPA ROJA</div>
+      <div class="title-rule"><span></span><i>✦</i><span></span></div>
+      <p class="tagline">Un action-adventure pintado con código, niebla y lucecitas.</p>
+      <div class="btn-row">
+        <button id="btn-new" class="btn">Nueva partida</button>
+        <button id="btn-continue" class="btn ghost hidden">Continuar</button>
+        <button id="btn-how" class="btn ghost">Cómo jugar</button>
+      </div>
+      <div id="how-card" class="how-card hidden">
+        <div class="how-row"><span class="kbd">WASD / Flechas</span><span>Moverse</span></div>
+        <div class="how-row"><span class="kbd">Espacio / J / Clic</span><span>Atacar en arco (mantén pulsado para encadenar)</span></div>
+        <div class="how-row"><span class="kbd">Shift / K</span><span>Esquivar (invulnerable un instante)</span></div>
+        <div class="how-row"><span class="kbd">E / Enter</span><span>Interactuar: santuario, altares, monolitos, barrera</span></div>
+        <div class="how-row"><span class="kbd">Esc / P</span><span>Pausa</span></div>
+        <div class="how-row"><span class="kbd">M</span><span>Silenciar / activar sonido</span></div>
+        <div class="how-tip">Reúne las 16 Esquirlas de Aurora, enciende los altares y entra en el claro del sureste. En móvil usa el joystick y los botones en pantalla.</div>
+      </div>
+      <div class="title-foot">Prototipo web · Canvas 2D · Sin assets externos · Sonido procedural</div>
+    </div>
+
+    <div id="intro-screen" class="overlay hidden">
+      <div class="panel intro-panel">
+        <div class="panel-kicker">Prólogo</div>
+        <h2 id="intro-title" class="panel-title">El bosque se apaga</h2>
+        <div id="intro-text" class="panel-body"></div>
+        <p id="intro-hint" class="panel-hint"></p>
+        <div class="btn-row center">
+          <button id="btn-start" class="btn">Despertar en Valdeluz</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dialogue" class="overlay hidden">
+      <div class="panel dlg-panel">
+        <h2 id="dlg-title" class="panel-title"></h2>
+        <p id="dlg-text" class="panel-body"></p>
+        <div id="dlg-hint" class="dlg-hint">E / Enter / clic para continuar ▸</div>
+      </div>
+    </div>
+
+    <div id="pause-screen" class="overlay hidden">
+      <div class="panel small-panel">
+        <h2 class="panel-title">Pausa</h2>
+        <p class="panel-body small">El bosque espera.</p>
+        <div class="btn-col">
+          <button id="btn-resume" class="btn">Continuar</button>
+          <button id="btn-pause-mute" class="btn ghost">Sonido: activado</button>
+          <button id="btn-quit" class="btn ghost">Volver al título</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dead-screen" class="overlay hidden dead-overlay">
+      <div class="panel small-panel">
+        <h2 class="panel-title">La niebla te cubre…</h2>
+        <p class="panel-body small">La Capa Roja aún no ha dicho su última palabra.</p>
+        <div class="btn-col">
+          <button id="btn-respawn" class="btn">Despertar en el santuario</button>
+          <button id="btn-dead-title" class="btn ghost">Volver al título</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="ending-screen" class="overlay hidden ending-overlay">
+      <div class="panel ending-panel">
+        <div class="ending-kicker">✦ &nbsp; ✦ &nbsp; ✦</div>
+        <h2 id="ending-title" class="panel-title big">AMANECE EN VALDELUZ</h2>
+        <p id="ending-text" class="panel-body"></p>
+        <div id="ending-stats" class="ending-stats"></div>
+        <p id="ending-thanks" class="panel-hint"></p>
+        <div class="btn-row center">
+          <button id="btn-freeroam" class="btn">Seguir explorando</button>
+          <button id="btn-ending-title" class="btn ghost">Volver al título</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
