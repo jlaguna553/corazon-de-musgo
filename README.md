@@ -1,72 +1,89 @@
 # Corazón de Musgo — Crónicas de la Capa Roja
 
-Un **action-adventure web** jugable en el navegador, pintado con código: exploración cenital, combate en arco, esquiva, biomas pictóricos, clima dinámico y un jefe final con ojos rojos. Todo el arte, la música y los textos son **procedurales y originales**: no usa assets externos ni imágenes del video que lo inspiró.
+Action-adventure web jugable en el navegador: explora los cuatro biomas de Valdeluz, reúne las 16 Esquirlas de Aurora, enciende los altares y enfrenta al **Guardián de Musgo**. La escena es **3D real (Three.js / WebGL)** con un modo **2D Canvas** alternativo, y todo el arte, la música y los textos son procedurales y originales.
 
 ![Portada de Corazón de Musgo](assets/cover.jpg)
 
 **Demo en Vercel:** https://corazon-de-musgo.vercel.app
+**Repositorio:** https://github.com/jlaguna553/corazon-de-musgo
+**Análisis de calidad y brechas:** [docs/analisis_calidad_deepseek_1214.md](docs/analisis_calidad_deepseek_1214.md)
+
+---
+
+## Novedades de la versión 0.2 (3D + orientación)
+
+- **Los personajes ahora giran de verdad.** Nara rota suavemente hacia la dirección de movimiento o del ratón; en 2D tiene cuatro poses dibujadas (frente, espalda, perfil izquierdo y derecho), y en 3D es un modelo articulado que gira 360°. Los enemigos orientan ojos, pupilas y colmillos hacia donde miran; el esporero apunta su boca; el jefe sigue a Nara con la mirada roja.
+- **Escena 3D con Three.js** (modo por defecto): terreno pintado como textura del suelo, más de 8 000 instancias de vegetación, árboles, rocas y arbustos por bioma, santuario con cúpula y luz cálida, altares con cristal emisivo, monolitos con runas animadas, barrera de espinas, claro del jefe, luces, sombras, niebla atmosférica que cambia por bioma y clima.
+- **Conmutador de gráficos 3D / 2D** en el título y en la pausa, o con `?render=2d` / `?render=3d` en la URL. Si WebGL no está disponible, cae automáticamente al modo 2D.
+- **Calidad adaptativa**: si el equipo baja de rendimiento, reduce la resolución interna y desactiva las sombras.
+
+| Orientación 3D | Orientación 2D |
+| --- | --- |
+| ![Orientaciones 3D](assets/orientacion_3d.jpg) | ![Orientaciones 2D](assets/orientacion_2d.jpg) |
+
+| Exploración | Jefe final |
+| --- | --- |
+| ![Exploración](assets/gameplay.jpg) | ![Jefe](assets/boss.jpg) |
 
 ## Historia
 
 Valdeluz se apaga. Desde que despertó el **Guardián de Musgo**, la niebla cubre los senderos y las flores han perdido su luz. Eres **Nara**, la última exploradora de la **Capa Roja**.
 
 - Reúne las **16 Esquirlas de Aurora** repartidas por los cuatro biomas.
-- Enciende los **altares** (sirven de punto de control y curan al descansar).
+- Enciende los **altares** (puntos de control que curan al descansar).
 - Lee los **monolitos** para descubrir qué le pasó al Guardián.
 - Cruza la **barrera de espinas** y enfrenta al Guardián en el claro del sureste.
-
-## Capturas
-
-| Exploración | Jefe final |
-| --- | --- |
-| ![Exploración](assets/gameplay.jpg) | ![Jefe](assets/boss.jpg) |
 
 ## Controles
 
 | Entrada | Acción |
 | --- | --- |
 | `WASD` / flechas | Moverse |
+| Ratón | Apuntar (Nara gira hacia el cursor) |
 | `Espacio` / `J` / clic izquierdo | Atacar en arco (mantén pulsado para encadenar) |
 | `Shift` / `K` | Esquivar (invulnerable un instante) |
 | `E` / `Enter` | Interactuar: santuario, altares, monolitos, barrera |
-| `Esc` / `P` | Pausa |
+| `Esc` / `P` | Pausa (incluye cambio de gráficos 3D/2D) |
 | `M` | Silenciar / activar sonido |
 
 En móvil aparecen un joystick y botones en pantalla (`ATACAR`, `ESQUIVA`, `E`).
 
 ## Características
 
-- **Mundo abierto procedural** de 2880×2048 px con cuatro biomas: Pradera de Valdeluz, Brezal Violeta, Pastizal Dorado y Bosque Nocturno.
-- **Arte 100% Canvas 2D**: terreno y props prerenderizados en tiempo de carga (pinceladas, matas, flores, árboles, ruinas, altares), personajes dibujados por frame.
-- **Combate**: ataque en arco con números de daño, retroceso, hit-stop, esquivar con estela, corazones/vida, curación con bayas y altares.
-- **Enemigos**: larvas de musgo que persiguen y esporeros que disparan.
-- **Jefe en 3 fases**: golpe de área telegrafiado, anillos de esporas, invocaciones y enfurecimiento.
-- **Clima y ambiente**: niebla, lluvia y luciérnagas en el bosque nocturno, pétalos, polen, luz dinámica alrededor de la jugadora y las esquirla, banner de región.
-- **Guardado automático** en `localStorage` (esquirlas, altares, monolitos, jefe, checkpoint, estadísticas) con botón *Continuar*.
-- **Audio procedural** con WebAudio: música ambiente que cambia durante el jefe, viento y efectos de sonido sintetizados.
-- **Accesible y responsive**: canvas 960×540 escalado a cualquier pantalla, controles táctiles, pausa y menú *Cómo jugar*.
+- **Mundo abierto procedural** de 2880×2048 con cuatro biomas: Pradera de Valdeluz, Brezal Violeta, Pastizal Dorado y Bosque Nocturno.
+- **Escena 3D** con Three.js r187 (incluido localmente en `vendor/three`, sin CDN): modelos low-poly articulados, instanciado masivo, sombras direccionales, luces puntuales, sprites aditivos y fog adaptativo por bioma.
+- **Render 2D Canvas** completo como alternativa, con terreno y props prerenderizados y sprites direccionales dibujados por código.
+- **Combate**: ataque en arco con números de daño, retroceso, hit-stop, esquiva con estela, vida, curación con bayas y altares.
+- **Enemigos**: larvas de musgo y esporeros; **jefe de 3 fases** con golpe de área telegrafiado, anillos de esporas, invocaciones y enfurecimiento.
+- **Ambiente**: niebla, lluvia y luciérnagas en el bosque nocturno, pétalos, polen, luces dinámicas y banner de región.
+- **Guardado automático** en `localStorage` con botón *Continuar*.
+- **Audio procedural** con WebAudio: música que cambia durante el jefe, viento y efectos sintetizados.
+- **Responsive y táctil**, pausa, menú *Cómo jugar* y accesibilidad básica por teclado.
 
 ## Estructura del proyecto
 
 ```
 corazon-de-musgo/
-├── index.html          # Estructura y overlays (título, prólogo, diálogos, pausa, final)
+├── index.html          # Estructura, overlays e importmap de Three.js
 ├── css/style.css       # Estilos de la interfaz
 ├── js/
-│   ├── main.js         # Bucle de juego, entrada, cámara, render, HUD, guardado
+│   ├── main.js         # Bucle, entrada, cámara, render, HUD, guardado, modos 3D/2D
+│   ├── render3d.js     # Escena 3D: terreno, props, personajes, jefe, luces, post-fx
 │   ├── world.js        # Generación del mundo, biomas, sprites y terreno pintado
-│   ├── entities.js     # Nara, larvas de musgo, esporeros y Guardián de Musgo
+│   ├── entities.js     # Nara, larvas, esporeros y Guardián de Musgo (lógica + dibujo 2D)
 │   ├── audio.js        # Música y efectos procedurales (WebAudio)
 │   ├── story.js        # Textos, historia, pistas y controles
 │   └── utils.js        # Ruido, RNG, matemáticas y utilidades de canvas
-└── assets/             # Portada y capturas para el README
+├── vendor/three/       # Three.js r187 + BufferGeometryUtils (MIT)
+├── docs/               # Análisis de calidad y brechas
+└── assets/             # Portada y capturas
 ```
 
-No hay dependencias ni paso de build: son módulos ES estándar que el navegador carga directamente.
+No hay dependencias externas en tiempo de ejecución ni paso de build: son módulos ES que el navegador carga directamente (Three.js va incluido en `vendor/`).
 
 ## Ejecutar en local
 
-Necesitas servir la carpeta por HTTP (los módulos ES no funcionan con `file://`):
+Sirve la carpeta por HTTP (los módulos ES no funcionan con `file://`):
 
 ```powershell
 # Python
@@ -76,26 +93,37 @@ python -m http.server 8765
 npx serve .
 ```
 
-Abre `http://localhost:8765`.
+Abre `http://localhost:8765`. Para forzar un modo: `http://localhost:8765/?render=2d`.
 
 ## Desplegar en Vercel
 
-Al ser un sitio estático, basta con:
+Es un sitio estático, sin build ni variables de entorno:
 
 ```powershell
 npx vercel deploy --prod
 ```
 
-No requiere variables de entorno ni build.
+## Pruebas realizadas
+
+- **Flujo completo 3D** con Playwright + Chrome: nueva partida, movimiento/ataque/esquiva, pausa y conmutación 3D↔2D, 16 esquirlas, barrera, altar, monolito, muerte y reaparición, intro del jefe, combate con telegraph y anillos, derrota, final, seguir explorando, recarga y *Continuar*. Sin errores de página ni de consola.
+- **Flujo completo 2D** con las mismas comprobaciones.
+- **Prueba táctil móvil** (844×390, `hasTouch`): joystick y botón de ataque funcionan; también sin errores.
+- **Orientación verificada**: giro (yaw) 0°, ±90° y 180° según la dirección, con capturas de frente, espalda y perfiles.
+
+> Nota honesta sobre rendimiento: las pruebas automatizadas corren con WebGL por software (sin GPU), donde los fps no son representativos. Falta medir en GPU real y en móvil físico; por eso existe la degradación automática de calidad.
+
+## Análisis de calidad
+
+El informe [docs/analisis_calidad_deepseek_1214.md](docs/analisis_calidad_deepseek_1214.md) analiza la publicación de DeepSeek-V4.1-Flash-1214, las cuatro demos oficiales y el listón de calidad que representan, evalúa el juego antes y después de esta iteración, y detalla qué falta para alcanzar ese nivel (personajes GLB con esqueleto y animaciones, postproceso, shaders de viento/agua, más contenido, audio adaptativo, rendimiento medido y CI).
 
 ## Notas de diseño
 
-- El prototipo se inspira en el análisis de un reel de Facebook («AI is horrible at game design | Art or Slop?») que mostraba un devlog de un juego con una protagonista de capa roja, campos de flores violetas, pastizales dorados y un jefe cubierto de musgo con ojos rojos.
-- La historia, el nombre de los biomas, los personajes, el arte y la música son originales de este proyecto.
-- El marcador *EARLY DEVELOPMENT* es un guiño al tono de devlog del video original.
+- El prototipo se inspira en el análisis de un reel de Facebook («AI is horrible at game design | Art or Slop?») que mostraba un devlog con una protagonista de capa roja, campos de flores violetas, pastizales dorados y un jefe cubierto de musgo con ojos rojos.
+- La historia, los nombres, los personajes, el arte y la música son originales. No se usa ningún asset del video original.
+- *EARLY DEVELOPMENT* es un guiño al tono de devlog del video.
 
 ## Créditos y licencia
 
-Hecho con cariño y HTML5 Canvas, sin frameworks. Código bajo licencia [MIT](LICENSE).
+Código bajo licencia [MIT](LICENSE). Hecho con HTML5 Canvas, WebAudio y [Three.js](https://threejs.org/) r187 (MIT, incluido en `vendor/three`).
 
 Proyecto de **jlaguna553** — https://github.com/jlaguna553/corazon-de-musgo

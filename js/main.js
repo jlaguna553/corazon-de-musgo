@@ -3,11 +3,13 @@ import { STORY } from './story.js';
 import { SoundEngine } from './audio.js';
 import { World, BIOMES } from './world.js';
 import { Player, Crawler, Spitter, Boss } from './entities.js';
+import { Renderer3D } from './render3d.js';
 
 const W = 960;
 const H = 540;
 const SAVE_KEY = 'corazon-de-musgo-save-v1';
 const MUTE_KEY = 'corazon-de-musgo-mute';
+const RENDER_KEY = 'corazon-de-musgo-render';
 
 function blob(ctx, x, y, r, col, a = 1) {
   if (r <= 0) return;
@@ -113,6 +115,17 @@ class Game {
     this.saved = this.readSave();
     this.lightCanvas = null;
     this.lightCtx = null;
+    this.renderer3d = null;
+    this.renderMode = '3d';
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qp = params.get('render');
+      const stored = localStorage.getItem(RENDER_KEY);
+      const wanted = qp || stored || '3d';
+      this.renderMode = wanted === '2d' ? '2d' : '3d';
+    } catch (e) {
+      this.renderMode = '3d';
+    }
 
     this.frame = this.frame.bind(this);
     this.bindUI();
@@ -145,6 +158,8 @@ class Game {
       endThanks: $('ending-thanks'),
       btnContinue: $('btn-continue'),
       btnPauseMute: $('btn-pause-mute'),
+      btnGfx: $('btn-gfx'),
+      btnPauseGfx: $('btn-pause-gfx'),
       howCard: $('how-card'),
     };
     $('btn-new').addEventListener('click', () => this.onNewClick());
@@ -158,6 +173,8 @@ class Game {
     $('btn-dead-title').addEventListener('click', () => this.quitToTitle());
     $('btn-freeroam').addEventListener('click', () => this.freeRoam());
     $('btn-ending-title').addEventListener('click', () => this.quitToTitle());
+    if (this.ui.btnGfx) this.ui.btnGfx.addEventListener('click', () => this.toggleRenderMode());
+    if (this.ui.btnPauseGfx) this.ui.btnPauseGfx.addEventListener('click', () => this.toggleRenderMode());
     this.ui.dialogue.addEventListener('click', () => {
       if (this.state === 'dialogue') this.advanceDialogue();
     });
@@ -247,6 +264,7 @@ class Game {
     });
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
+        if (e.target !== canvas) return;
         this.updateMouse(e);
         if (Math.hypot(e.movementX || 0, e.movementY || 0) > 0 || !this.input.mouse.active) {
           this.input.mouse.active = true;
@@ -345,9 +363,56 @@ class Game {
     this.lightCanvas.width = W;
     this.lightCanvas.height = H;
     this.lightCtx = this.lightCanvas.getContext('2d');
+    if (this.renderMode === '3d') this.initRenderer3D();
+    this.applyRenderModeUI();
     this.ui.loading.classList.add('hidden');
     this.enterTitle();
     requestAnimationFrame(this.frame);
+  }
+
+  initRenderer3D() {
+    if (this.renderer3d) return true;
+    try {
+      this.renderer3d = new Renderer3D(this);
+      return true;
+    } catch (err) {
+      console.warn('3D no disponible, se usará el modo 2D:', err);
+      this.renderer3d = null;
+      this.renderMode = '2d';
+      return false;
+    }
+  }
+
+  applyRenderModeUI() {
+    const c3 = document.getElementById('scene3d');
+    if (c3) c3.classList.toggle('hidden', this.renderMode !== '3d' || !this.renderer3d);
+    this.updateGfxButtons();
+  }
+
+  updateGfxButtons() {
+    const label = `Gráficos: ${this.renderMode === '3d' && this.renderer3d ? '3D' : '2D'}`;
+    if (this.ui && this.ui.btnGfx) this.ui.btnGfx.textContent = label;
+    if (this.ui && this.ui.btnPauseGfx) this.ui.btnPauseGfx.textContent = label;
+  }
+
+  setRenderMode(mode) {
+    if (mode === '3d') {
+      if (!this.initRenderer3D()) mode = '2d';
+    }
+    this.renderMode = mode;
+    try {
+      localStorage.setItem(RENDER_KEY, mode);
+    } catch (e) {
+      /* ignore */
+    }
+    this.applyRenderModeUI();
+  }
+
+  toggleRenderMode() {
+    const next = this.renderMode === '3d' ? '2d' : '3d';
+    this.setRenderMode(next);
+    const real = this.renderMode === '3d' && this.renderer3d ? '3D (WebGL)' : '2D (Canvas)';
+    if (this.state === 'playing') this.showToast(`Gráficos: ${real}`, 1.8);
   }
 
   enterTitle() {
@@ -1313,6 +1378,24 @@ class Game {
       ctx.fillRect(0, 0, W, H);
       return;
     }
+    if (this.renderMode === '3d' && this.renderer3d) {
+      this.renderer3d.render(this);
+      ctx.clearRect(0, 0, W, H);
+      this.drawProjectedFx(ctx);
+      this.drawMotes(ctx, this.cam);
+      this.drawRain(ctx);
+      this.drawVignette(ctx);
+      if (this.state === 'playing' || this.state === 'dialogue' || this.state === 'paused') {
+        this.drawHUD(ctx, this.cam);
+      } else if (this.state === 'title' || this.state === 'intro') {
+        this.drawWatermark(ctx);
+      }
+      if (this.flash > 0) {
+        ctx.fillStyle = `rgba(220,60,50,${this.flash * 0.35})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      return;
+    }
     const shakeX = (Math.random() - 0.5) * this.shakeAmt * 2;
     const shakeY = (Math.random() - 0.5) * this.shakeAmt * 2;
     const cam = { x: Math.round(this.cam.x + shakeX), y: Math.round(this.cam.y + shakeY) };
@@ -1383,6 +1466,38 @@ class Game {
       ctx.fillStyle = `rgba(220,60,50,${this.flash * 0.35})`;
       ctx.fillRect(0, 0, W, H);
     }
+  }
+
+  drawProjectedFx(ctx) {
+    const r = this.renderer3d;
+    if (!r) return;
+    for (const p of this.particles) {
+      const s = r.project(p.x, p.y, 24);
+      const a = clamp(p.life / p.maxLife, 0, 1);
+      ctx.fillStyle = p.color + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, p.size * (0.55 + 0.45 * a) * 1.05, 0, TAU);
+      ctx.fill();
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const f of this.floaters) {
+      const s = r.project(f.x, f.y, 80);
+      const a = clamp(f.life / 0.35, 0, 1);
+      const pop = 1 + 0.25 * Math.max(0, 1 - (f.maxLife - f.life) / 0.12);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(s.x, s.y);
+      ctx.scale(pop, pop);
+      ctx.font = `bold ${f.size}px "Trebuchet MS", "Segoe UI", sans-serif`;
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = 'rgba(10,12,16,0.8)';
+      ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.textBaseline = 'alphabetic';
   }
 
   drawGround(ctx, cam) {
@@ -1989,8 +2104,15 @@ class Game {
         ctx.font = '13px "Trebuchet MS", "Segoe UI", sans-serif';
         const tw = ctx.measureText(label).width;
         const pw = tw + 52;
-        const px = clamp(p.x - cam.x, 110, W - 110);
-        const py = clamp(p.y - cam.y - 78, 56, H - 70);
+        let anchorX = p.x - cam.x;
+        let anchorY = p.y - cam.y - 78;
+        if (this.renderMode === '3d' && this.renderer3d) {
+          const pr = this.renderer3d.project(p.x, p.y, 82);
+          anchorX = pr.x;
+          anchorY = pr.y;
+        }
+        const px = clamp(anchorX, 110, W - 110);
+        const py = clamp(anchorY, 56, H - 70);
         ctx.save();
         roundRect(ctx, px - pw / 2, py - 16, pw, 30, 15);
         ctx.fillStyle = 'rgba(10,16,18,0.82)';

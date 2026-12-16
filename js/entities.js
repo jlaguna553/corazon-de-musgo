@@ -205,7 +205,28 @@ export class Player {
 
   draw(ctx, game) {
     const t = game.time;
-    const bob = this.moving ? Math.sin(this.walkPhase) * 1.8 : Math.sin(t * 2) * 0.8;
+    const bob = this.moving ? Math.sin(this.walkPhase) * 1.6 : Math.sin(t * 2) * 0.8;
+    const ang = this.aim;
+    const adx = Math.cos(ang);
+    const ady = Math.sin(ang);
+    let dir;
+    let flip = 1;
+    if (ady > 0.55) dir = 'down';
+    else if (ady < -0.55) dir = 'up';
+    else {
+      dir = 'side';
+      flip = adx >= 0 ? 1 : -1;
+    }
+    const flash = this.hitFlash > 0;
+    const capeCol = flash ? '#ffb0a0' : '#a82b32';
+    const capeDark = flash ? '#ff9e90' : '#7c1f27';
+    const capeLight = 'rgba(255,150,118,0.34)';
+    const hairCol = flash ? '#ffe6de' : '#2c2338';
+    const skinCol = '#f2d4b8';
+    const bootCol = '#2a2432';
+    const swordCol = '#ece7da';
+    const guardCol = '#e8bf6a';
+
     ctx.save();
     ctx.translate(this.x, this.y);
 
@@ -219,74 +240,293 @@ export class Player {
     if (this.invuln > 0 && this.dashTime <= 0 && this.hitFlash <= 0 && Math.sin(t * 46) > 0) alpha = 0.5;
     ctx.globalAlpha = alpha;
 
-    // piernas
-    const swing = this.moving ? Math.sin(this.walkPhase) * 4 : 0;
-    ctx.strokeStyle = '#2a2432';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-3, -7 + bob);
-    ctx.lineTo(-3 + swing * 0.7, 1);
-    ctx.moveTo(3, -7 + bob);
-    ctx.lineTo(3 - swing * 0.7, 1);
-    ctx.stroke();
-
-    // capa roja
+    const swing = this.moving ? Math.sin(this.walkPhase) * 4.2 : 0;
     const sway = this.moving ? Math.sin(this.walkPhase + 1) * 3 : Math.sin(t * 2.4) * 1.5;
-    ctx.fillStyle = this.hitFlash > 0 ? '#ffb0a0' : '#a82b32';
-    ctx.beginPath();
-    ctx.moveTo(-9, -23 + bob);
-    ctx.quadraticCurveTo(-18 - sway * 0.5, -12 + bob, -14 - sway, 0 + bob);
-    ctx.quadraticCurveTo(-6, 4 + bob, 0, 1 + bob);
-    ctx.quadraticCurveTo(8, 4 + bob, 14 - sway * 0.4, -2 + bob);
-    ctx.quadraticCurveTo(15, -13 + bob, 9, -23 + bob);
-    ctx.closePath();
-    ctx.fill();
-    // luz en la capa
-    ctx.fillStyle = 'rgba(255,150,118,0.32)';
-    ctx.beginPath();
-    ctx.moveTo(-8, -21 + bob);
-    ctx.quadraticCurveTo(-13, -12 + bob, -11, -3 + bob);
-    ctx.quadraticCurveTo(-4, -4 + bob, 0, -9 + bob);
-    ctx.closePath();
-    ctx.fill();
 
-    // hombros / capucha
-    ctx.fillStyle = this.hitFlash > 0 ? '#ffc8bc' : '#c53a40';
-    ctx.beginPath();
-    ctx.ellipse(0, -23 + bob, 11, 7, 0, 0, TAU);
-    ctx.fill();
+    const drawLegs = (mode) => {
+      ctx.strokeStyle = bootCol;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (mode === 'side') {
+        ctx.moveTo(1, -8 + bob);
+        ctx.lineTo(5 + swing, 1);
+        ctx.moveTo(-2, -8 + bob);
+        ctx.lineTo(-5 - swing, 1);
+      } else {
+        ctx.moveTo(-4.2, -8 + bob);
+        ctx.lineTo(-4.2 + swing * 0.6, 1);
+        ctx.moveTo(4.2, -8 + bob);
+        ctx.lineTo(4.2 - swing * 0.6, 1);
+      }
+      ctx.stroke();
+    };
 
-    // cabeza
-    const faceDir = Math.cos(this.aim) >= 0 ? 1 : -1;
-    ctx.fillStyle = '#f2d4b8';
-    ctx.beginPath();
-    ctx.arc(faceDir * 1.5, -32 + bob, 7.2, 0, TAU);
-    ctx.fill();
+    if (dir === 'up') {
+      // ---- ESPALDA: la capa cubre casi todo; se ve el pelo y las botas
+      drawLegs('back');
+      ctx.fillStyle = capeCol;
+      ctx.beginPath();
+      ctx.moveTo(-9.5, -27 + bob);
+      ctx.quadraticCurveTo(-16 - sway * 0.4, -14 + bob, -15 - sway, 0 + bob);
+      ctx.quadraticCurveTo(-5, 4 + bob, 0, 1 + bob);
+      ctx.quadraticCurveTo(6, 4 + bob, 15 - sway * 0.5, -1 + bob);
+      ctx.quadraticCurveTo(16, -14 + bob, 9.5, -27 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // pliegues
+      ctx.strokeStyle = capeDark;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-3, -20 + bob);
+      ctx.quadraticCurveTo(-5, -10 + bob, -4, -1 + bob);
+      ctx.moveTo(4, -20 + bob);
+      ctx.quadraticCurveTo(6, -10 + bob, 5, -1 + bob);
+      ctx.stroke();
+      ctx.fillStyle = capeLight;
+      ctx.beginPath();
+      ctx.moveTo(-7, -24 + bob);
+      ctx.quadraticCurveTo(-11, -14 + bob, -10, -4 + bob);
+      ctx.quadraticCurveTo(-4, -6 + bob, -2, -12 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // cuello de la capucha
+      ctx.fillStyle = flash ? '#ffc8bc' : '#c53a40';
+      ctx.beginPath();
+      ctx.ellipse(0, -27 + bob, 10, 5.5, 0, 0, TAU);
+      ctx.fill();
+      // cabeza: pelo entero (de espaldas)
+      ctx.fillStyle = hairCol;
+      ctx.beginPath();
+      ctx.arc(0, -34 + bob, 8.4, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.beginPath();
+      ctx.ellipse(-2.5, -37 + bob, 4.6, 2.4, -0.5, 0, TAU);
+      ctx.fill();
+      // coleta
+      ctx.beginPath();
+      ctx.moveTo(-2, -27 + bob);
+      ctx.quadraticCurveTo(-7 - sway * 0.4, -18 + bob, -3 - sway * 0.5, -10 + bob);
+      ctx.quadraticCurveTo(1, -18 + bob, 2, -27 + bob);
+      ctx.closePath();
+      ctx.fill();
+    } else if (dir === 'down') {
+      // ---- FRENTE: capa por detrás a los lados, túnica, brazos y cara
+      ctx.fillStyle = capeDark;
+      ctx.beginPath();
+      ctx.moveTo(-9, -26 + bob);
+      ctx.quadraticCurveTo(-18, -13 + bob, -14 - sway * 0.5, 1 + bob);
+      ctx.quadraticCurveTo(-4, 4 + bob, 0, 0 + bob);
+      ctx.quadraticCurveTo(6, 4 + bob, 14 - sway * 0.4, -1 + bob);
+      ctx.quadraticCurveTo(18, -13 + bob, 9, -26 + bob);
+      ctx.closePath();
+      ctx.fill();
+      drawLegs('front');
+      // manos
+      ctx.fillStyle = skinCol;
+      ctx.beginPath();
+      ctx.arc(-11, -15 + swing * 0.8 + bob, 2.6, 0, TAU);
+      ctx.arc(11.5, -15 - swing * 0.8 + bob, 2.6, 0, TAU);
+      ctx.fill();
+      // espada en reposo
+      ctx.strokeStyle = swordCol;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-12, -14 + bob);
+      ctx.lineTo(-20, -26 + bob);
+      ctx.stroke();
+      ctx.strokeStyle = guardCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-17.5, -19 + bob);
+      ctx.lineTo(-21.5, -22.5 + bob);
+      ctx.stroke();
+      // túnica
+      ctx.fillStyle = flash ? '#ffc8bc' : '#8f2a30';
+      ctx.beginPath();
+      ctx.moveTo(-8.5, -27 + bob);
+      ctx.quadraticCurveTo(-10, -16 + bob, -8, -6 + bob);
+      ctx.quadraticCurveTo(0, -3 + bob, 8, -6 + bob);
+      ctx.quadraticCurveTo(10, -16 + bob, 8.5, -27 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // cinturón
+      ctx.strokeStyle = '#3a2a22';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -12 + bob);
+      ctx.quadraticCurveTo(0, -9.5 + bob, 8, -12 + bob);
+      ctx.stroke();
+      ctx.fillStyle = guardCol;
+      ctx.beginPath();
+      ctx.arc(0, -10.7 + bob, 1.8, 0, TAU);
+      ctx.fill();
+      // cuello / capucha
+      ctx.fillStyle = flash ? '#ffc8bc' : '#c53a40';
+      ctx.beginPath();
+      ctx.ellipse(0, -26 + bob, 10.5, 5.6, 0, 0, TAU);
+      ctx.fill();
+      // cabeza
+      ctx.fillStyle = skinCol;
+      ctx.beginPath();
+      ctx.arc(0, -33 + bob, 7.6, 0, TAU);
+      ctx.fill();
+      // pelo: casquete superior + mechones laterales
+      ctx.fillStyle = hairCol;
+      ctx.beginPath();
+      ctx.arc(0, -33.6 + bob, 8.2, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.quadraticCurveTo(9.5, -32 + bob, 8, -27.5 + bob);
+      ctx.quadraticCurveTo(6.2, -31 + bob, 4.2, -30.2 + bob);
+      ctx.lineTo(-4.2, -30.2 + bob);
+      ctx.quadraticCurveTo(-6.2, -31 + bob, -8, -27.5 + bob);
+      ctx.quadraticCurveTo(-9.5, -32 + bob, -7.6, -36 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // ojos
+      ctx.fillStyle = 'rgba(48,34,44,0.85)';
+      ctx.beginPath();
+      ctx.arc(-3.1, -32.6 + bob, 1.25, 0, TAU);
+      ctx.arc(3.1, -32.6 + bob, 1.25, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(-2.7, -33.1 + bob, 0.45, 0, TAU);
+      ctx.arc(3.5, -33.1 + bob, 0.45, 0, TAU);
+      ctx.fill();
+      // boca
+      ctx.strokeStyle = 'rgba(120,64,62,0.8)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, -28.9 + bob, 1.8, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+      // rubor
+      ctx.fillStyle = 'rgba(232,128,120,0.35)';
+      ctx.beginPath();
+      ctx.arc(-5.2, -30.2 + bob, 1.5, 0, TAU);
+      ctx.arc(5.2, -30.2 + bob, 1.5, 0, TAU);
+      ctx.fill();
+    } else {
+      // ---- PERFIL (mira hacia +x antes del flip)
+      ctx.save();
+      ctx.scale(flip, 1);
+      // capa ondeando hacia atrás
+      ctx.fillStyle = capeCol;
+      ctx.beginPath();
+      ctx.moveTo(2, -27 + bob);
+      ctx.quadraticCurveTo(-10, -30 + bob, -22 - sway * 1.2, -16 + bob);
+      ctx.quadraticCurveTo(-16 - sway, -6 + bob, -17 - sway * 1.3, 3 + bob);
+      ctx.quadraticCurveTo(-6, 3 + bob, 3, -4 + bob);
+      ctx.quadraticCurveTo(6, -14 + bob, 2, -27 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = capeLight;
+      ctx.beginPath();
+      ctx.moveTo(-1, -23 + bob);
+      ctx.quadraticCurveTo(-12, -22 + bob, -17 - sway, -12 + bob);
+      ctx.quadraticCurveTo(-8, -12 + bob, -1, -14 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // piernas en zancada
+      drawLegs('side');
+      // brazo trasero
+      ctx.fillStyle = skinCol;
+      ctx.beginPath();
+      ctx.arc(-5, -15 - swing * 0.8 + bob, 2.4, 0, TAU);
+      ctx.fill();
+      // túnica de perfil
+      ctx.fillStyle = flash ? '#ffc8bc' : '#8f2a30';
+      ctx.beginPath();
+      ctx.ellipse(0.5, -15 + bob, 6.8, 11.5, 0.08, 0, TAU);
+      ctx.fill();
+      // cinturón
+      ctx.strokeStyle = '#3a2a22';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, -11.5 + bob);
+      ctx.lineTo(6, -12 + bob);
+      ctx.stroke();
+      // brazo delantero con espada
+      ctx.strokeStyle = flash ? '#ffc8bc' : '#c53a40';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(2, -22 + bob);
+      ctx.lineTo(8.5, -15 + swing * 0.5 + bob);
+      ctx.stroke();
+      ctx.fillStyle = skinCol;
+      ctx.beginPath();
+      ctx.arc(9.5, -14.4 + swing * 0.5 + bob, 2.5, 0, TAU);
+      ctx.fill();
+      // espada
+      ctx.strokeStyle = swordCol;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(10.5, -15 + bob);
+      ctx.lineTo(23, -23 + bob);
+      ctx.stroke();
+      ctx.strokeStyle = guardCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(11.5, -19.5 + bob);
+      ctx.lineTo(14.5, -12.5 + bob);
+      ctx.stroke();
+      // cuello / capucha
+      ctx.fillStyle = flash ? '#ffc8bc' : '#c53a40';
+      ctx.beginPath();
+      ctx.ellipse(-0.5, -27 + bob, 8.2, 4.8, 0.05, 0, TAU);
+      ctx.fill();
+      // cabeza de perfil
+      ctx.fillStyle = skinCol;
+      ctx.beginPath();
+      ctx.arc(1.6, -33 + bob, 7.4, 0, TAU);
+      ctx.fill();
+      // naricita
+      ctx.beginPath();
+      ctx.arc(8.6, -31.6 + bob, 1.7, 0, TAU);
+      ctx.fill();
+      // pelo cubriendo nuca y parte superior
+      ctx.fillStyle = hairCol;
+      ctx.beginPath();
+      ctx.arc(0.4, -34.2 + bob, 8.2, Math.PI * 0.65, Math.PI * 1.95);
+      ctx.quadraticCurveTo(6.5, -37 + bob, 7.4, -34.8 + bob);
+      ctx.quadraticCurveTo(1, -34 + bob, -0.6, -30.5 + bob);
+      ctx.quadraticCurveTo(-1.6, -27 + bob, -5.4, -26.2 + bob);
+      ctx.quadraticCurveTo(-8.8, -29 + bob, -8, -34 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // coleta al viento
+      ctx.beginPath();
+      ctx.moveTo(-6.5, -32 + bob);
+      ctx.quadraticCurveTo(-15 - sway, -31 + bob, -19 - sway * 1.4, -24 + bob);
+      ctx.quadraticCurveTo(-12, -25 + bob, -6.6, -27 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // ojo y ceja
+      ctx.fillStyle = 'rgba(48,34,44,0.85)';
+      ctx.beginPath();
+      ctx.arc(5.4, -32.8 + bob, 1.3, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = hairCol;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(3.4, -35.4 + bob);
+      ctx.lineTo(7.2, -35.1 + bob);
+      ctx.stroke();
+      // rubor
+      ctx.fillStyle = 'rgba(232,128,120,0.32)';
+      ctx.beginPath();
+      ctx.arc(4.6, -30 + bob, 1.6, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
 
-    // pelo oscuro
-    ctx.fillStyle = this.hitFlash > 0 ? '#ffe6de' : '#2c2338';
-    ctx.beginPath();
-    ctx.arc(0, -34 + bob, 8, Math.PI * 0.92, Math.PI * 2.08);
-    ctx.quadraticCurveTo(faceDir * 10, -28 + bob, faceDir * 6, -25 + bob);
-    ctx.quadraticCurveTo(0, -29 + bob, -7, -25 + bob);
-    ctx.fill();
-    // mechón superior
-    ctx.beginPath();
-    ctx.ellipse(-faceDir * 2, -37 + bob, 5, 3, 0.3 * faceDir, 0, TAU);
-    ctx.fill();
-
-    // detalle de la cara (ojito)
-    ctx.fillStyle = 'rgba(60,40,50,0.55)';
-    ctx.beginPath();
-    ctx.arc(faceDir * 4.5, -31.5 + bob, 1.1, 0, TAU);
-    ctx.fill();
-
-    // arco de espada
+    // arco de espada en la dirección real del ataque
     if (this.attackAnim > 0) {
       const p = 1 - this.attackAnim / this.attackAnimMax;
-      const dir = this.slashDir;
-      const baseAng = this.attackAngle + dir * (-0.85 + p * 1.7);
+      const dirS = this.slashDir;
+      const baseAng = this.attackAngle + dirS * (-0.85 + p * 1.7);
       ctx.save();
       ctx.globalAlpha = (1 - p) * 0.9;
       ctx.lineCap = 'round';
@@ -299,6 +539,12 @@ export class Player {
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, -14, 58, baseAng - 0.35, baseAng + 0.35);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,250,230,0.95)';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(baseAng) * 20, -14 + Math.sin(baseAng) * 20);
+      ctx.lineTo(Math.cos(baseAng) * 60, -14 + Math.sin(baseAng) * 60);
       ctx.stroke();
       ctx.restore();
     }
@@ -329,6 +575,7 @@ export class Crawler {
     this.ky = 0;
     this.bob = Math.random() * TAU;
     this.aggro = false;
+    this.facing = Math.random() * TAU;
     this.spawnT = 0.35;
     this.summoned = false;
   }
@@ -435,12 +682,35 @@ export class Crawler {
       ctx.fill();
     }
 
-    // ojos
+    // ojos y colmillos orientados hacia donde mira
+    const cfx = Math.cos(this.facing || 0);
+    const cfy = Math.sin(this.facing || 0);
+    const csx = -cfy;
+    const csy = cfx;
+    const cex = cfx * 8;
+    const cey = -8 + cfy * 4 + bob;
     ctx.fillStyle = this.aggro ? '#ffcf5a' : '#ffedb0';
     ctx.beginPath();
-    ctx.arc(-4, -8 + bob, 2, 0, TAU);
-    ctx.arc(5, -8 + bob, 2, 0, TAU);
+    ctx.arc(cex + csx * 3.4, cey + csy * 2.6, 2.1, 0, TAU);
+    ctx.arc(cex - csx * 3.4, cey - csy * 2.6, 2.1, 0, TAU);
     ctx.fill();
+    ctx.fillStyle = 'rgba(18,22,18,0.9)';
+    ctx.beginPath();
+    ctx.arc(cex + csx * 3.4 + cfx * 0.9, cey + csy * 2.6 + cfy * 0.9, 0.95, 0, TAU);
+    ctx.arc(cex - csx * 3.4 + cfx * 0.9, cey - csy * 2.6 + cfy * 0.9, 0.95, 0, TAU);
+    ctx.fill();
+    // colmillos delanteros
+    ctx.fillStyle = '#f4ecd6';
+    for (const s of [-1, 1]) {
+      const bx = cex + csx * 2.4 * s + cfx * 7;
+      const by = cey + csy * 2.4 * s + cfy * 5 + 2;
+      ctx.beginPath();
+      ctx.moveTo(bx - 1.6, by);
+      ctx.lineTo(bx + cfx * 4, by + 5);
+      ctx.lineTo(bx + 1.6, by);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -517,6 +787,10 @@ export class Spitter {
   draw(ctx, game) {
     const t = game.time;
     const sway = Math.sin(t * 1.8 + this.sway) * 3;
+    const sp = game.player;
+    const aimA = sp ? Math.atan2(sp.y - this.y, sp.x - this.x) : -Math.PI / 2;
+    const sax = Math.cos(aimA);
+    const say = Math.sin(aimA);
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.fillStyle = 'rgba(4,8,8,0.3)';
@@ -551,10 +825,23 @@ export class Spitter {
     ctx.beginPath();
     ctx.ellipse(sway, -38, 13, 14, 0, 0, TAU);
     ctx.fill();
-    // boca
-    ctx.fillStyle = 'rgba(22,34,26,0.9)';
+    // boca (apunta hacia Nara)
+    const mx = sway + sax * 8;
+    const my = -38 + say * 8;
+    ctx.fillStyle = 'rgba(22,34,26,0.92)';
     ctx.beginPath();
-    ctx.ellipse(sway, -49, 6, 3.4, 0, 0, TAU);
+    ctx.arc(mx, my, 4.6, 0, TAU);
+    ctx.fill();
+    if (this.charge > 0.25) {
+      ctx.fillStyle = `rgba(255,236,150,${0.45 + 0.4 * this.charge})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.4, 0, TAU);
+      ctx.fill();
+    }
+    // hoja-pico superior
+    ctx.fillStyle = '#5c8a4e';
+    ctx.beginPath();
+    ctx.ellipse(sway - sax * 4, -49 + say * 2, 4.5, 2.2, aimA + 1.57, 0, TAU);
     ctx.fill();
     // manchas
     ctx.fillStyle = 'rgba(232,246,180,0.55)';
@@ -839,24 +1126,28 @@ export class Boss {
       ctx.fill();
     });
 
-    // ojos rojos
+    // ojos rojos (miran hacia Nara)
     const glow = 0.65 + 0.35 * Math.sin(t * 3.4) + (this.phase === 3 ? 0.25 : 0);
+    const pl = game.player;
+    const lookA = pl ? Math.atan2(pl.y - this.y, pl.x - this.x) : 0;
+    const lx = Math.cos(lookA) * 4.5;
+    const ly = Math.sin(lookA) * 3;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    blob(ctx, -15, -46, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
-    blob(ctx, 12, -46, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
+    blob(ctx, -15 + lx, -46 + ly, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
+    blob(ctx, 12 + lx, -46 + ly, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
     ctx.restore();
     ctx.fillStyle = '#ff5a44';
     ctx.beginPath();
-    ctx.ellipse(-15, -46, 5.4, 3.7, 0.15, 0, TAU);
+    ctx.ellipse(-15 + lx, -46 + ly, 5.4, 3.7, 0.15, 0, TAU);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(12, -46, 5.4, 3.7, -0.15, 0, TAU);
+    ctx.ellipse(12 + lx, -46 + ly, 5.4, 3.7, -0.15, 0, TAU);
     ctx.fill();
     ctx.fillStyle = '#ffd6b4';
     ctx.beginPath();
-    ctx.arc(-16, -47, 1.6, 0, TAU);
-    ctx.arc(11, -47, 1.6, 0, TAU);
+    ctx.arc(-16 + lx, -47 + ly, 1.6, 0, TAU);
+    ctx.arc(11 + lx, -47 + ly, 1.6, 0, TAU);
     ctx.fill();
 
     // boca

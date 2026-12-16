@@ -45,14 +45,26 @@ body {
   background: var(--ink);
 }
 
-#game {
+#scene3d {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  z-index: 0;
+  background: #0b1512;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
   touch-action: none;
   cursor: crosshair;
+  background: transparent;
 }
 
 .hidden {

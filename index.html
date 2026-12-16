@@ -11,6 +11,7 @@
 </head>
 <body>
   <div id="game-wrap">
+    <canvas id="scene3d" aria-hidden="true"></canvas>
     <canvas id="game" width="960" height="540" aria-label="Juego Corazón de Musgo"></canvas>
 
     <div id="loading" class="overlay solid">
@@ -30,6 +31,7 @@
         <button id="btn-new" class="btn">Nueva partida</button>
         <button id="btn-continue" class="btn ghost hidden">Continuar</button>
         <button id="btn-how" class="btn ghost">Cómo jugar</button>
+        <button id="btn-gfx" class="btn ghost">Gráficos: 3D</button>
       </div>
       <div id="how-card" class="how-card hidden">
         <div class="how-row"><span class="kbd">WASD / Flechas</span><span>Moverse</span></div>
@@ -38,9 +40,10 @@
         <div class="how-row"><span class="kbd">E / Enter</span><span>Interactuar: santuario, altares, monolitos, barrera</span></div>
         <div class="how-row"><span class="kbd">Esc / P</span><span>Pausa</span></div>
         <div class="how-row"><span class="kbd">M</span><span>Silenciar / activar sonido</span></div>
+        <div class="how-row"><span class="kbd">Gráficos</span><span>Alterna entre escena 3D (WebGL) y modo 2D (Canvas)</span></div>
         <div class="how-tip">Reúne las 16 Esquirlas de Aurora, enciende los altares y entra en el claro del sureste. En móvil usa el joystick y los botones en pantalla.</div>
       </div>
-      <div class="title-foot">Prototipo web · Canvas 2D · Sin assets externos · Sonido procedural</div>
+      <div class="title-foot">Prototipo web · Escena 3D (Three.js) + Canvas 2D · Sin assets externos · Sonido procedural</div>
     </div>
 
     <div id="intro-screen" class="overlay hidden">
@@ -69,6 +72,7 @@
         <p class="panel-body small">El bosque espera.</p>
         <div class="btn-col">
           <button id="btn-resume" class="btn">Continuar</button>
+          <button id="btn-pause-gfx" class="btn ghost">Gráficos: 3D</button>
           <button id="btn-pause-mute" class="btn ghost">Sonido: activado</button>
           <button id="btn-quit" class="btn ghost">Volver al título</button>
         </div>
@@ -100,6 +104,14 @@
       </div>
     </div>
   </div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
