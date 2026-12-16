@@ -5,11 +5,39 @@ import { World, BIOMES } from './world.js';
 import { Player, Crawler, Spitter, Boss } from './entities.js';
 import { Renderer3D } from './render3d.js';
 
-const W = 960;
-const H = 540;
+// Resolución lógica dinámica: se recalcula según el aspecto real de la ventana.
+// En escritorio se mantiene cerca de 960x540; en móvil vertical u horizontal se
+// busca que el HUD y los controles ocupen un tamaño legible a pantalla completa.
+let W = 960;
+let H = 540;
 const SAVE_KEY = 'corazon-de-musgo-save-v1';
 const MUTE_KEY = 'corazon-de-musgo-mute';
 const RENDER_KEY = 'corazon-de-musgo-render';
+
+function computeLogicalSize(vw, vh) {
+  const aspect = vw / Math.max(1, vh);
+  let coarse = false;
+  try {
+    coarse = window.matchMedia('(pointer: coarse)').matches;
+  } catch (e) {
+    coarse = false;
+  }
+  const touchish = coarse || (navigator.maxTouchPoints > 0 && Math.min(vw, vh) < 900);
+  // Vertical (teléfono o ventana estrecha): el ancho lógico se acerca al ancho
+  // CSS real para que HUD, personaje y botones tengan tamaño cómodo.
+  if (aspect < 0.9) {
+    const w0 = clamp(Math.round(vw / 1.0), 340, 480);
+    return { W: w0, H: Math.round(w0 / aspect) };
+  }
+  // Móvil horizontal: pantalla llena con UI proporcionalmente mayor
+  if (touchish && Math.min(vw, vh) < 900) {
+    const h0 = clamp(Math.round(vh / 0.85), 360, 540);
+    return { W: Math.round(h0 * aspect), H: h0 };
+  }
+  // Escritorio
+  if (aspect >= 16 / 9) return { W: Math.round(540 * aspect), H: 540 };
+  return { W: 960, H: Math.round(960 / aspect) };
+}
 
 function blob(ctx, x, y, r, col, a = 1) {
   if (r <= 0) return;
@@ -27,6 +55,11 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
+    const size0 = computeLogicalSize(window.innerWidth || 1280, window.innerHeight || 720);
+    W = size0.W;
+    H = size0.H;
+    this.canvas.width = W;
+    this.canvas.height = H;
     this.W = W;
     this.H = H;
 
@@ -184,6 +217,9 @@ class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'playing') this.save();
     });
+    window.addEventListener('resize', () => this.onResize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.onResize(), 150));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.onResize());
   }
 
   bindInput() {
@@ -307,11 +343,37 @@ class Game {
     window.addEventListener('pointercancel', endPointer);
   }
 
+  onResize() {
+    const size = computeLogicalSize(window.innerWidth || 1280, window.innerHeight || 720);
+    if (size.W === W && size.H === H) return;
+    W = size.W;
+    H = size.H;
+    this.W = W;
+    this.H = H;
+    this.canvas.width = W;
+    this.canvas.height = H;
+    if (this.lightCanvas) {
+      this.lightCanvas.width = W;
+      this.lightCanvas.height = H;
+    }
+    if (this.renderer3d) this.renderer3d.resize(W, H);
+    this.motes = [];
+    this.raindrops = [];
+    this.toasts = [];
+    if (this.world) {
+      if (this.state === 'playing' && this.player) this.snapCamera();
+      else {
+        this.cam.x = clamp(this.cam.x, 0, Math.max(0, this.world.width - W));
+        this.cam.y = clamp(this.cam.y, 0, Math.max(0, this.world.height - H));
+      }
+    }
+  }
+
   toCanvas(e) {
     const rect = this.canvas.getBoundingClientRect();
     return {
-      x: (e.clientX - rect.left) * (W / rect.width),
-      y: (e.clientY - rect.top) * (H / rect.height),
+      x: (e.clientX - rect.left) * (W / Math.max(1, rect.width)),
+      y: (e.clientY - rect.top) * (H / Math.max(1, rect.height)),
     };
   }
 
@@ -1803,7 +1865,9 @@ class Game {
   }
 
   drawVignette(ctx) {
-    const g = ctx.createRadialGradient(W / 2, H / 2, 210, W / 2, H / 2, 640);
+    const inner = Math.max(110, Math.min(W, H) * 0.38);
+    const outer = Math.hypot(W / 2, H / 2) * 1.15;
+    const g = ctx.createRadialGradient(W / 2, H / 2, inner, W / 2, H / 2, outer);
     g.addColorStop(0, 'rgba(4,8,14,0)');
     g.addColorStop(1, 'rgba(4,8,14,0.45)');
     ctx.fillStyle = g;
@@ -1851,13 +1915,14 @@ class Game {
   drawHUD(ctx, cam) {
     const p = this.player;
     if (!p) return;
+    const portrait = W < 600;
     ctx.save();
 
     // --- Vida
-    this.drawHeart(ctx, 32, 32, 12, p.hp / p.maxHp > 0.25);
-    const bx = 48;
-    const by = 24;
-    const bw = 188;
+    this.drawHeart(ctx, portrait ? 28 : 32, portrait ? 30 : 32, portrait ? 11 : 12, p.hp / p.maxHp > 0.25);
+    const bx = portrait ? 44 : 48;
+    const by = portrait ? 22 : 24;
+    const bw = portrait ? Math.min(148, W - 98) : 188;
     const bh = 13;
     roundRect(ctx, bx, by, bw, bh, 7);
     ctx.fillStyle = 'rgba(8,14,16,0.55)';
@@ -1896,23 +1961,24 @@ class Game {
     ctx.fillStyle = 'rgba(255,246,225,0.55)';
     ctx.fillText('ESQUIVA', dx + dw + 8, dy + 5.5);
 
-    // --- Esquirlas (centro)
+    // --- Esquirlas (centro; en vertical baja bajo vida/minimapa)
     ctx.textAlign = 'center';
     const cx = W / 2;
+    const sY = portrait ? 86 : 30;
     ctx.save();
-    ctx.translate(cx - 46, 30);
+    ctx.translate(cx - 46, sY);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = '#ffe2a0';
     ctx.fillRect(-5, -5, 10, 10);
     ctx.fillStyle = 'rgba(255,250,225,0.9)';
     ctx.fillRect(-2.5, -2.5, 5, 5);
     ctx.restore();
-    ctx.font = 'bold 25px Georgia, "Times New Roman", serif';
+    ctx.font = `bold ${portrait ? 22 : 25}px Georgia, "Times New Roman", serif`;
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(10,14,16,0.7)';
-    ctx.strokeText(`${this.shardsCount} / 16`, cx + 10, 40);
+    ctx.strokeText(`${this.shardsCount} / 16`, cx + 10, sY + 10);
     ctx.fillStyle = '#ffe9b0';
-    ctx.fillText(`${this.shardsCount} / 16`, cx + 10, 40);
+    ctx.fillText(`${this.shardsCount} / 16`, cx + 10, sY + 10);
     ctx.font = '600 9px "Trebuchet MS", "Segoe UI", sans-serif';
     try {
       ctx.letterSpacing = '2.5px';
@@ -1920,7 +1986,7 @@ class Game {
       /* opcional */
     }
     ctx.fillStyle = 'rgba(255,246,225,0.62)';
-    ctx.fillText('ESQUIRLAS DE AURORA', cx, 58);
+    ctx.fillText('ESQUIRLAS DE AURORA', cx, sY + 28);
     try {
       ctx.letterSpacing = '0px';
     } catch (e) {
@@ -1931,13 +1997,14 @@ class Game {
     ctx.fillStyle = 'rgba(255,246,225,0.86)';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(8,12,14,0.55)';
-    ctx.strokeText(this.objectiveText(), cx, 78);
-    ctx.fillText(this.objectiveText(), cx, 78);
+    ctx.strokeText(this.objectiveText(), cx, sY + 48);
+    ctx.fillText(this.objectiveText(), cx, sY + 48);
 
     // --- Barra del jefe
     if (this.bossFight.active && this.boss && this.boss.alive) {
       const b = this.boss;
-      ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
+      const bossNameY = portrait ? 154 : 106;
+      ctx.font = `bold ${portrait ? 14 : 15}px Georgia, "Times New Roman", serif`;
       try {
         ctx.letterSpacing = '3px';
       } catch (e) {
@@ -1946,16 +2013,16 @@ class Game {
       ctx.fillStyle = 'rgba(255,236,214,0.95)';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(8,10,12,0.7)';
-      ctx.strokeText('GUARDIÁN DE MUSGO', cx, 106);
-      ctx.fillText('GUARDIÁN DE MUSGO', cx, 106);
+      ctx.strokeText('GUARDIÁN DE MUSGO', cx, bossNameY);
+      ctx.fillText('GUARDIÁN DE MUSGO', cx, bossNameY);
       try {
         ctx.letterSpacing = '0px';
       } catch (e) {
         /* opcional */
       }
-      const bwid = 420;
+      const bwid = Math.min(420, W - 48);
       const bxx = cx - bwid / 2;
-      const byy = 114;
+      const byy = bossNameY + 8;
       roundRect(ctx, bxx - 2, byy - 2, bwid + 4, 14, 7);
       ctx.fillStyle = 'rgba(8,10,12,0.66)';
       ctx.fill();
@@ -1988,10 +2055,10 @@ class Game {
     }
 
     // --- Minimapa
-    const mw = 152;
-    const mh = 108;
-    const mx = W - 176;
-    const my = 18;
+    const mw = portrait ? 112 : 152;
+    const mh = portrait ? 80 : 108;
+    const mx = W - mw - (portrait ? 16 : 24);
+    const my = portrait ? 14 : 18;
     ctx.save();
     roundRect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 10);
     ctx.fillStyle = 'rgba(8,14,16,0.55)';
@@ -2039,7 +2106,7 @@ class Game {
     ctx.restore();
     const bio = this.world.regionAt(p.x, p.y);
     ctx.textAlign = 'right';
-    ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
+    ctx.font = `italic ${portrait ? 11 : 12}px Georgia, "Times New Roman", serif`;
     ctx.fillStyle = 'rgba(255,246,225,0.75)';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(8,12,14,0.6)';
@@ -2052,13 +2119,13 @@ class Game {
       const fadeIn = clamp(b.t / 0.4, 0, 1);
       const fadeOut = clamp((b.dur - b.t) / 0.8, 0, 1);
       const a = Math.min(fadeIn, fadeOut);
-      const y = this.bossFight.active ? 166 : 122;
+      const y = this.bossFight.active ? (portrait ? 224 : 166) : (portrait ? 176 : 122);
       ctx.save();
       ctx.globalAlpha = a;
       ctx.textAlign = 'center';
-      ctx.font = 'bold 31px Georgia, "Times New Roman", serif';
+      ctx.font = `bold ${portrait ? 23 : 31}px Georgia, "Times New Roman", serif`;
       try {
-        ctx.letterSpacing = '3px';
+        ctx.letterSpacing = portrait ? '1.5px' : '3px';
       } catch (e) {
         /* opcional */
       }
@@ -2072,27 +2139,29 @@ class Game {
       } catch (e) {
         /* opcional */
       }
-      ctx.font = 'italic 14px Georgia, "Times New Roman", serif';
+      ctx.font = `italic ${portrait ? 12.5 : 14}px Georgia, "Times New Roman", serif`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(6,10,12,0.55)';
-      ctx.strokeText(b.sub, cx, y + 24);
+      ctx.strokeText(b.sub, cx, y + (portrait ? 21 : 24));
       ctx.fillStyle = 'rgba(255,240,214,0.88)';
-      ctx.fillText(b.sub, cx, y + 24);
+      ctx.fillText(b.sub, cx, y + (portrait ? 21 : 24));
       try {
         ctx.letterSpacing = '0px';
       } catch (e) {
         /* opcional */
       }
-      // líneas decorativas
-      ctx.strokeStyle = 'rgba(255,238,206,0.55)';
-      ctx.lineWidth = 1.4;
-      const lw = 150;
-      ctx.beginPath();
-      ctx.moveTo(cx - 40 - lw, y - 11);
-      ctx.lineTo(cx - 40, y - 11);
-      ctx.moveTo(cx + 40, y - 11);
-      ctx.lineTo(cx + 40 + lw, y - 11);
-      ctx.stroke();
+      // líneas decorativas (solo si hay ancho de sobra)
+      if (!portrait) {
+        ctx.strokeStyle = 'rgba(255,238,206,0.55)';
+        ctx.lineWidth = 1.4;
+        const lw = 150;
+        ctx.beginPath();
+        ctx.moveTo(cx - 40 - lw, y - 11);
+        ctx.lineTo(cx - 40, y - 11);
+        ctx.moveTo(cx + 40, y - 11);
+        ctx.lineTo(cx + 40 + lw, y - 11);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -2111,7 +2180,8 @@ class Game {
           anchorX = pr.x;
           anchorY = pr.y;
         }
-        const px = clamp(anchorX, 110, W - 110);
+        const mrg = pw / 2 + 8;
+        const px = clamp(anchorX, mrg, W - mrg);
         const py = clamp(anchorY, 56, H - 70);
         ctx.save();
         roundRect(ctx, px - pw / 2, py - 16, pw, 30, 15);
@@ -2139,7 +2209,7 @@ class Game {
     // --- Toasts
     if (this.toasts.length) {
       const list = this.toasts.slice(-2);
-      let ty = H - (this.input.isTouch ? 200 : 54);
+      let ty = H - (this.input.isTouch ? (portrait ? 236 : 200) : 54);
       for (let i = list.length - 1; i >= 0; i--) {
         const t = list[i];
         const a = Math.min(clamp(t.t * 5, 0, 1), clamp((t.dur - t.t) * 2.2, 0, 1));
@@ -2179,7 +2249,7 @@ class Game {
   drawToast(ctx, text, alpha, bottomY) {
     ctx.save();
     ctx.font = '13.5px "Trebuchet MS", "Segoe UI", sans-serif';
-    const maxW = 640;
+    const maxW = Math.min(640, W - 36);
     const words = String(text).split(' ');
     const lines = [];
     let line = '';
@@ -2223,31 +2293,41 @@ class Game {
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
     ctx.arc(jx, jy, 52, 0, TAU);
-    ctx.fillStyle = 'rgba(10,16,18,0.28)';
+    ctx.fillStyle = 'rgba(10,16,18,0.4)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,210,0.3)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255,240,210,0.55)';
+    ctx.lineWidth = 2.4;
     ctx.stroke();
+    // flechas suaves de dirección
+    ctx.strokeStyle = 'rgba(255,240,210,0.35)';
+    ctx.lineWidth = 2;
+    for (let a = 0; a < 4; a++) {
+      const ang = (a / 4) * TAU;
+      ctx.beginPath();
+      ctx.moveTo(jx + Math.cos(ang) * 36, jy + Math.sin(ang) * 36);
+      ctx.lineTo(jx + Math.cos(ang) * 44, jy + Math.sin(ang) * 44);
+      ctx.stroke();
+    }
     const kx = jx + (joy.active ? joy.dx * 44 : 0);
     const ky = jy + (joy.active ? joy.dy * 44 : 0);
     ctx.beginPath();
     ctx.arc(kx, ky, 21, 0, TAU);
-    ctx.fillStyle = 'rgba(255,244,222,0.34)';
+    ctx.fillStyle = 'rgba(255,244,222,0.46)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,210,0.45)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255,240,210,0.6)';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
     for (const btn of this.touchButtons()) {
       ctx.beginPath();
       ctx.arc(btn.x, btn.y, btn.r, 0, TAU);
       const pressed = btn.id === 'attack' && this.input.touch.attack;
-      ctx.fillStyle = pressed ? 'rgba(190,70,60,0.55)' : 'rgba(10,16,18,0.36)';
+      ctx.fillStyle = pressed ? 'rgba(190,70,60,0.62)' : 'rgba(10,16,18,0.48)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,240,210,0.42)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,240,210,0.58)';
+      ctx.lineWidth = 2.2;
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,244,222,0.9)';
+      ctx.fillStyle = 'rgba(255,246,226,0.95)';
       ctx.textAlign = 'center';
       ctx.font = btn.id === 'attack' ? 'bold 12px "Trebuchet MS", sans-serif' : 'bold 10px "Trebuchet MS", sans-serif';
       ctx.fillText(btn.id === 'attack' ? 'ATACAR' : btn.id === 'dash' ? 'ESQUIVA' : 'E', btn.x, btn.y + 4);

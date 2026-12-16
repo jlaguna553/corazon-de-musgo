@@ -16,6 +16,7 @@ Action-adventure web jugable en el navegador: explora los cuatro biomas de Valde
 - **Escena 3D con Three.js** (modo por defecto): terreno pintado como textura del suelo, más de 8 000 instancias de vegetación, árboles, rocas y arbustos por bioma, santuario con cúpula y luz cálida, altares con cristal emisivo, monolitos con runas animadas, barrera de espinas, claro del jefe, luces, sombras, niebla atmosférica que cambia por bioma y clima.
 - **Conmutador de gráficos 3D / 2D** en el título y en la pausa, o con `?render=2d` / `?render=3d` en la URL. Si WebGL no está disponible, cae automáticamente al modo 2D.
 - **Calidad adaptativa**: si el equipo baja de rendimiento, reduce la resolución interna y desactiva las sombras.
+- **Vista responsiva a pantalla completa (v0.2.1)**: se acabaron las barras negras en móvil. El lienzo ocupa toda la ventana, la resolución lógica se recalcula según el aspecto real (vertical, horizontal o escritorio), el HUD se recompone en vertical (minimapa compacto, contador y objetivo reubicados) y los controles táctiles son más grandes y visibles. La cámara 3D se aleja y la niebla se escala en vertical para conservar un ancho de mundo jugable; rotar el teléfono recalcula todo al vuelo.
 
 | Orientación 3D | Orientación 2D |
 | --- | --- |
@@ -24,6 +25,10 @@ Action-adventure web jugable en el navegador: explora los cuatro biomas de Valde
 | Exploración | Jefe final |
 | --- | --- |
 | ![Exploración](assets/gameplay.jpg) | ![Jefe](assets/boss.jpg) |
+
+| Móvil vertical (3D) | Móvil vertical (2D) | Móvil horizontal |
+| --- | --- | --- |
+| ![Móvil 3D](assets/mobile_vertical.jpg) | ![Móvil 2D](assets/mobile_vertical_2d.jpg) | ![Móvil horizontal](assets/mobile_horizontal.jpg) |
 
 ## Historia
 
@@ -76,7 +81,7 @@ corazon-de-musgo/
 │   └── utils.js        # Ruido, RNG, matemáticas y utilidades de canvas
 ├── vendor/three/       # Three.js r187 + BufferGeometryUtils (MIT)
 ├── docs/               # Análisis de calidad y brechas
-└── assets/             # Portada y capturas
+└── assets/             # Portada y capturas (escritorio y móvil)
 ```
 
 No hay dependencias externas en tiempo de ejecución ni paso de build: son módulos ES que el navegador carga directamente (Three.js va incluido en `vendor/`).
@@ -108,6 +113,7 @@ npx vercel deploy --prod
 - **Flujo completo 3D** con Playwright + Chrome: nueva partida, movimiento/ataque/esquiva, pausa y conmutación 3D↔2D, 16 esquirlas, barrera, altar, monolito, muerte y reaparición, intro del jefe, combate con telegraph y anillos, derrota, final, seguir explorando, recarga y *Continuar*. Sin errores de página ni de consola.
 - **Flujo completo 2D** con las mismas comprobaciones.
 - **Prueba táctil móvil** (844×390, `hasTouch`): joystick y botón de ataque funcionan; también sin errores.
+- **Prueba responsiva** (412×915 vertical táctil): el lienzo llena la pantalla (412×915 lógicos), HUD y botones legibles; joystick mueve a Nara; al rotar a 915×412 se recalcula a 1077×485 sin errores; escritorio 1280×720 sigue en 960×540. Probado en 3D y 2D.
 - **Orientación verificada**: giro (yaw) 0°, ±90° y 180° según la dirección, con capturas de frente, espalda y perfiles.
 
 > Nota honesta sobre rendimiento: las pruebas automatizadas corren con WebGL por software (sin GPU), donde los fps no son representativos. Falta medir en GPU real y en móvil físico; por eso existe la degradación automática de calidad.

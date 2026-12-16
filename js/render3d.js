@@ -968,8 +968,8 @@ export class Renderer3D {
       exposure += a.exposure * k;
     }
     this.scene.fog.color.setRGB(fogC[0], fogC[1], fogC[2]);
-    this.scene.fog.near = fogNear;
-    this.scene.fog.far = fogFar;
+    this.scene.fog.near = fogNear * (this._fogScale || 1);
+    this.scene.fog.far = fogFar * (this._fogScale || 1);
     this.scene.background.setRGB(skyC[0], skyC[1], skyC[2]);
     this.sun.color.setRGB(sunC[0], sunC[1], sunC[2]);
     this.sun.intensity = sunI;
@@ -977,6 +977,12 @@ export class Renderer3D {
     this.hemi.groundColor.setRGB(hemiGroundC[0], hemiGroundC[1], hemiGroundC[2]);
     this.hemi.intensity = hemiI;
     this.renderer.toneMappingExposure = exposure;
+  }
+
+  resize(w, h) {
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
   }
 
   project(x, z, h = 30) {
@@ -1001,6 +1007,17 @@ export class Renderer3D {
     const player = game.player;
     const inTitle = game.state === 'title' || game.state === 'intro';
 
+    // En pantallas verticales/estrechas alejamos la cámara para conservar un ancho
+    // de mundo jugable; la niebla se escala con la misma distancia.
+    const aspect = game.W / Math.max(1, game.H);
+    const cf = aspect < 1.05 ? clamp(0.82 / aspect, 1, 2.4) : 1;
+    this._fogScale = cf;
+    const farNeed = 3400 * cf;
+    if (Math.abs(this.camera.far - farNeed) > 1) {
+      this.camera.far = farNeed;
+      this.camera.updateProjectionMatrix();
+    }
+
     // --- atmósfera
     this._applyAtmosphere(game.ambientWeights || [1, 0, 0, 0]);
 
@@ -1010,12 +1027,12 @@ export class Renderer3D {
     let camX = focusX;
     let camZ = focusZ;
     let camPosX = focusX;
-    let camPosZ = focusZ + 425;
-    let camH = 655;
+    let camPosZ = focusZ + 425 * cf;
+    let camH = 655 * cf;
     if (inTitle) {
-      camPosX = focusX + Math.sin(t * 0.11) * 130;
-      camPosZ = focusZ + 430 + Math.cos(t * 0.09) * 50;
-      camH = 600;
+      camPosX = focusX + Math.sin(t * 0.11) * 130 * cf;
+      camPosZ = focusZ + (430 + Math.cos(t * 0.09) * 50) * cf;
+      camH = 600 * cf;
     }
     const sh = (game.shakeAmt || 0) * 0.55;
     camPosX += (Math.random() - 0.5) * sh;
