@@ -1,4 +1,5 @@
 import { TAU, clamp, lerp, dist, angleDiff, rgba } from './utils.js';
+import { STORY } from './story.js';
 
 function blob(ctx, x, y, r, col, a = 1) {
   if (r <= 0) return;
@@ -13,7 +14,7 @@ function blob(ctx, x, y, r, col, a = 1) {
 }
 
 // ===========================================================================
-// NARA — la exploradora de la Capa Roja
+// EMMA — la exploradora de la Capa Roja
 // ===========================================================================
 export class Player {
   constructor(x, y) {
@@ -53,6 +54,7 @@ export class Player {
     this.lungeVx = 0;
     this.lungeVy = 0;
     this.stepTimer = 0;
+    this.carryingSeed = false;
   }
 
   update(dt, game) {
@@ -923,7 +925,7 @@ export class Spitter {
     ctx.beginPath();
     ctx.ellipse(sway, -38, 13, 14, 0, 0, TAU);
     ctx.fill();
-    // boca (apunta hacia Nara)
+    // boca (apunta hacia Emma)
     const mx = sway + sax * 8;
     const my = -38 + say * 8;
     ctx.fillStyle = 'rgba(22,34,26,0.92)';
@@ -959,211 +961,814 @@ export class Boss {
     this.x = x;
     this.y = y;
     this.r = 46;
-    this.maxHp = 170;
-    this.hp = 170;
+    this.maxHp = 240;
+    this.hp = 240;
     this.alive = true;
     this.dead = false;
     this.active = false;
-    this.state = 'idle';
+    this.state = 'dormant';
     this.timer = 0;
-    this.slamCd = 2.6;
-    this.ringCd = 4.5;
-    this.addCd = 7;
-    this.slamX = 0;
-    this.slamY = 0;
-    this.slamDur = 0.9;
-    this.slamProg = 0;
     this.hitFlash = 0;
     this.phase = 1;
-    this.speed = 56;
     this.bob = Math.random() * TAU;
+
+    // Danza del Corazón (mecánicas de jefe tipo It Takes Two)
+    this.braziers = [];
+    this.seeds = [];
+    this.cracks = [];
+    this.thorns = [];
+    this.armor = true;
+    this.coreExposed = false;
+    this.staggerMax = 9.5;
+    this.staggerT = 0;
+    this.phaseFlash = 0;
+
+    this.slamCd = 2.4;
+    this.ringCd = 5.2;
+    this.volleyCd = 3.4;
+    this.dashCd = 6;
+    this.addCd = 9;
+    this.spiralCd = 4.5;
+    this.spiralTimer = 0;
+    this.spiralEmit = 0;
+    this.spiralAngle = 0;
+
+    this.slamX = 0;
+    this.slamY = 0;
+    this.slamDur = 0.95;
+    this.slamProg = 0;
+    this.slamR = 108;
+    this.comboLeft = 0;
+
+    this.dashAimX = 0;
+    this.dashAimY = 0;
+    this.dashVx = 0;
+    this.dashVy = 0;
+    this.dashHits = 0;
+    this.dashDropped = false;
+    this._dashTrailT = 0;
+    this.contactCd = 0;
+  }
+
+  setupArena(arena) {
+    const R = arena.r - 46;
+    const angs = [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6];
+    this.braziers = angs.map((a, i) => ({
+      id: i,
+      x: arena.x + Math.cos(a) * R * 0.68,
+      y: arena.y + Math.sin(a) * R * 0.68,
+      lit: false,
+      ph: i * 2.1,
+    }));
   }
 
   activate(game) {
     this.active = true;
     this.state = 'chase';
-    this.slamCd = 1.5;
+    this.armor = true;
+    this.coreExposed = false;
+    this.phase = 1;
+    this.slamCd = 2.0;
+    this.ringCd = 5.2;
+    this.volleyCd = 3.2;
+    this.dashCd = 6;
+    this.addCd = 9;
+    this.spiralCd = 4.5;
+    this.spiralTimer = 0;
+    this.comboLeft = 0;
     game.audio.roar();
     game.shake(14);
     game.spawnBurst(this.x, this.y - 20, [84, 120, 92], 26, 190, 1.0, 0.4);
   }
 
-  hurt(dmg, game, sx, sy) {
-    if (!this.active || !this.alive) return;
-    this.hp = Math.max(0, this.hp - dmg);
-    this.hitFlash = 0.12;
-    game.addFloater(this.x + (Math.random() - 0.5) * 34, this.y - 64, String(dmg), '#ffe27a', 22);
-    game.spawnBurst(this.x, this.y - 22, [180, 220, 150], 7, 150, 0.5, 0.25);
-    game.audio.hit();
-    if (this.hp <= 0) {
-      this.alive = false;
-      this.dead = true;
-      game.onBossDefeated();
-    }
+  enterPhase(ph, game) {
+    this.phase = ph;
+    this.state = 'roar';
+    this.timer = 1.25;
+    this.armor = true;
+    this.coreExposed = false;
+    this.staggerT = 0;
+    if (this.braziers) for (const b of this.braziers) b.lit = false;
+    this.seeds = [];
+    this.thorns = [];
+    this.comboLeft = 0;
+    this.spiralTimer = 0;
+    this.spiralCd = ph === 3 ? 3.4 : 4.6;
+    this.slamCd = 1.4;
+    this.ringCd = ph === 2 ? 2.2 : 2.6;
+    this.volleyCd = 1.8;
+    this.dashCd = ph === 2 ? 3.4 : 2.4;
+    this.addCd = ph === 2 ? 6 : 5;
+    this.phaseFlash = 0.6;
+    game.audio.roar();
+    game.shake(15);
+    game.flash = 0.28;
+    game.projectiles = game.projectiles.filter((pr) => pr.kind !== 'boss');
+    if (game.onBossPhase) game.onBossPhase(ph);
+    game.spawnBurst(this.x, this.y - 26, ph === 3 ? [255, 160, 110] : [214, 190, 130], 26, 220, 0.9, 0.35);
   }
 
-  startSlam(game, p) {
+  dropSeed(game, x, y) {
+    if (this.state === 'stagger' || this.seeds.length >= 4) return;
+    const arena = game.world.arena;
+    const dx = x - arena.x;
+    const dy = y - arena.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const maxR = arena.r - 76;
+    if (d > maxR) {
+      x = arena.x + (dx / d) * maxR;
+      y = arena.y + (dy / d) * maxR;
+    }
+    this.seeds.push({ x, y, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 70, t: 0 });
+    game.spawnBurst(x, y, [255, 224, 150], 10, 140, 0.45, 0.22);
+    game.audio.blip();
+  }
+
+  startSlam(game, p, dur = null, cd = null) {
     this.state = 'windup';
-    this.slamDur = this.phase === 3 ? 0.72 : 0.9;
+    this.slamDur = dur || (this.phase === 3 ? 0.78 : this.phase === 2 ? 0.88 : 0.98);
     this.timer = this.slamDur;
     this.slamProg = 0;
     this.slamX = p.x;
     this.slamY = p.y;
-    this.slamCd = this.phase === 1 ? 3.0 : this.phase === 2 ? 2.5 : 2.0;
+    this.slamR = this.phase === 3 ? 122 : this.phase === 2 ? 114 : 104;
+    this.slamCd = cd || (this.phase === 1 ? 2.7 : this.phase === 2 ? 2.2 : 1.75);
     game.audio.blip();
   }
 
-  onPhase(game) {
+  startDash(game, p) {
+    const arena = game.world.arena;
+    let dx = p.x - this.x;
+    let dy = p.y - this.y;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d;
+    dy /= d;
+    const reach = Math.min(360, Math.max(160, d + 60));
+    let tx = this.x + dx * reach;
+    let ty = this.y + dy * reach;
+    const ax = tx - arena.x;
+    const ay = ty - arena.y;
+    const ad = Math.hypot(ax, ay);
+    const maxR = arena.r - 58;
+    if (ad > maxR) {
+      tx = arena.x + (ax / ad) * maxR;
+      ty = arena.y + (ay / ad) * maxR;
+    }
+    this.dashAimX = tx;
+    this.dashAimY = ty;
+    this.dashVx = 0;
+    this.dashVy = 0;
+    this.state = 'dashWindup';
+    this.timer = this.phase === 3 ? 0.52 : 0.66;
+    this.dashCd = this.phase === 2 ? 4.8 : 3.6;
+    game.audio.dashEnemy();
+  }
+
+  onAllBraziersLit(game) {
+    if (!this.active || this.state === 'stagger' || this.state === 'roar') return;
+    this.coreExposed = true;
+    this.armor = false;
+    this.state = 'stagger';
+    this.timer = this.staggerMax;
+    this.staggerT = this.staggerMax;
+    this.comboLeft = 0;
+    this.spiralTimer = 0;
     game.audio.roar();
-    game.shake(12);
-    game.addFloater(this.x, this.y - 92, this.phase === 2 ? '¡SE ENFURECE!' : '¡ÚLTIMO ALIENTO!', '#ffb06a', 24);
-    game.spawnBurst(this.x, this.y - 24, [220, 120, 100], 20, 210, 0.8, 0.3);
-    if (this.phase === 2) {
-      this.slamCd = Math.min(this.slamCd, 1.0);
-      this.ringCd = 1.3;
-      this.addCd = 0.8;
-    } else if (this.phase === 3) {
-      this.slamCd = Math.min(this.slamCd, 0.7);
-      this.ringCd = 1.6;
-      this.addCd = 1.2;
+    if (game.audio.heavy) game.audio.heavy();
+    game.shake(16);
+    game.flash = 0.36;
+    const arena = game.world.arena;
+    for (let i = 0; i < 3; i++) {
+      game.ringEffects.push({
+        x: arena.x,
+        y: arena.y - 10,
+        r: 20 + i * 24,
+        maxR: 190 + i * 80,
+        life: 0.7 + i * 0.2,
+        maxLife: 0.7 + i * 0.2,
+        color: '255,228,170',
+      });
+    }
+    game.spawnBurst(this.x, this.y - 30, [255, 232, 170], 40, 260, 1.1, 0.45);
+    game.addFloater(this.x, this.y - 116, '¡CORAZÓN EXPUESTO!', '#9ff5e0', 24);
+    game.projectiles = game.projectiles.filter((pr) => pr.kind !== 'boss');
+    game.pickups.push({ x: arena.x, y: arena.y + 10, life: 26, ph: Math.random() * TAU });
+    game.showToast(STORY.hints.core, 4.2);
+  }
+
+  hurt(dmg, game, sx, sy) {
+    if (!this.active || !this.alive) return;
+    let real = dmg;
+    const crit = this.state === 'stagger' || this.coreExposed;
+    if (crit) real = dmg * 1.5;
+    else real = dmg * (this.armor ? 0.35 : 0.72);
+    real = Math.max(1, Math.round(real));
+    this.hp = Math.max(0, this.hp - real);
+    this.hitFlash = 0.12;
+    this.phaseFlash = Math.max(this.phaseFlash, crit ? 0.22 : 0.1);
+    game.addFloater(this.x + (Math.random() - 0.5) * 34, this.y - 72, crit ? `${real}!` : String(real), crit ? '#9ff5e0' : '#ffe27a', crit ? 26 : 21);
+    game.spawnBurst(this.x, this.y - 26, crit ? [170, 245, 220] : [180, 220, 150], crit ? 12 : 7, 170, 0.55, 0.25);
+    game.audio.hit();
+    if (crit) game.shake(4.5);
+    if (this.hp <= 0) {
+      this.alive = false;
+      this.dead = true;
+      this.active = false;
+      this.state = 'dead';
+      game.onBossDefeated();
+    }
+  }
+
+  fireRing(game) {
+    const n = this.phase === 3 ? 14 : 10;
+    const off = Math.random() * TAU;
+    const sp = this.phase === 3 ? 150 : 128;
+    for (let i = 0; i < n; i++) {
+      const a = off + (i / n) * TAU;
+      game.projectiles.push({
+        x: this.x + Math.cos(a) * 34,
+        y: this.y - 14 + Math.sin(a) * 34,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 7,
+        damage: 10,
+        life: 4.6,
+        kind: 'boss',
+      });
+    }
+    this.ringCd = this.phase === 3 ? 2.8 : 3.6;
+    game.audio.spore();
+    game.spawnBurst(this.x, this.y - 18, [190, 150, 120], 12, 130, 0.5, 0.25);
+  }
+
+  fireVolley(game, p) {
+    const n = this.phase === 3 ? 5 : this.phase === 2 ? 4 : 3;
+    const base = Math.atan2(p.y - this.y, p.x - this.x);
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * 0.2;
+      const sp = 168 + this.phase * 14;
+      game.projectiles.push({
+        x: this.x + Math.cos(a) * 36,
+        y: this.y - 20 + Math.sin(a) * 36,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 8,
+        damage: 9,
+        life: 3.4,
+        kind: 'boss',
+      });
+    }
+    this.volleyCd = this.phase === 3 ? 2.6 : this.phase === 2 ? 3.2 : 3.9;
+    game.audio.spore();
+  }
+
+  summonAdds(game) {
+    const arena = game.world.arena;
+    const maxAdds = this.phase === 3 ? 3 : 2;
+    const aliveAdds = game.enemies.filter((e) => !e.dead && e.summoned).length;
+    if (aliveAdds >= maxAdds) {
+      this.addCd = 2.6;
+      return;
+    }
+    const cnt = this.phase === 3 ? 2 : 1;
+    for (let i = 0; i < cnt; i++) {
+      const a = Math.random() * TAU;
+      const rr = 100 + Math.random() * 60;
+      let ax = this.x + Math.cos(a) * rr;
+      let ay = this.y + Math.sin(a) * rr;
+      const dx = ax - arena.x;
+      const dy = ay - arena.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const maxR = arena.r - 96;
+      if (d > maxR) {
+        ax = arena.x + (dx / d) * maxR;
+        ay = arena.y + (dy / d) * maxR;
+      }
+      const e = new Crawler(ax, ay, 3);
+      e.summoned = true;
+      e.bulb = this.phase >= 3;
+      e.aggro = true;
+      e.spawnT = 0.4;
+      game.enemies.push(e);
+      game.spawnBurst(ax, ay, [160, 220, 170], 10, 110, 0.5, 0.25);
+    }
+    this.addCd = this.phase === 3 ? 7.5 : 10;
+  }
+
+  _updateSeeds(dt, game) {
+    const p = game.player;
+    for (let i = this.seeds.length - 1; i >= 0; i--) {
+      const s = this.seeds[i];
+      s.t += dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= Math.exp(-5 * dt);
+      s.vy *= Math.exp(-5 * dt);
+      if (!p.dead && s.t > 0.35 && !p.carryingSeed && Math.hypot(p.x - s.x, p.y - s.y) < 38) {
+        p.carryingSeed = true;
+        this.seeds.splice(i, 1);
+        game.audio.pickup();
+        game.spawnBurst(s.x, s.y, [255, 226, 150], 12, 150, 0.5, 0.25);
+        game.addFloater(p.x, p.y - 52, 'SEMILLA DE AURORA', '#ffe9a8', 18);
+        if (!game.hintFlags.seed) {
+          game.hintFlags.seed = true;
+          game.showToast(STORY.hints.seed, 3.4);
+        }
+      }
+    }
+  }
+
+  _updateThorns(dt, game) {
+    const p = game.player;
+    for (let i = this.thorns.length - 1; i >= 0; i--) {
+      const th = this.thorns[i];
+      th.t += dt;
+      if (!th.done && th.t >= th.delay) {
+        th.done = true;
+        th.life = 0.42;
+        if (!p.dead && Math.hypot(p.x - th.x, p.y - th.y) < th.r) {
+          p.takeDamage(12, game, th.x, th.y + 10);
+        }
+        game.spawnBurst(th.x, th.y, [110, 160, 96], 8, 150, 0.45, 0.2);
+        game.audio.spore();
+      } else if (th.done) {
+        th.life -= dt;
+        if (th.life <= 0) this.thorns.splice(i, 1);
+      }
     }
   }
 
   update(dt, game) {
     this.hitFlash = Math.max(0, this.hitFlash - dt);
+    this.phaseFlash = Math.max(0, this.phaseFlash - dt);
+    this._updateSeeds(dt, game);
+    this._updateThorns(dt, game);
+    for (let i = this.cracks.length - 1; i >= 0; i--) {
+      this.cracks[i].life -= dt;
+      if (this.cracks[i].life <= 0) this.cracks.splice(i, 1);
+    }
     if (!this.active || !this.alive) return;
     const p = game.player;
-    const phase = this.hp > 112 ? 1 : this.hp > 56 ? 2 : 3;
-    if (phase !== this.phase) {
-      this.phase = phase;
-      this.onPhase(game);
+    const arena = game.world.arena;
+    const wantPhase = this.hp > this.maxHp * 0.66 ? 1 : this.hp > this.maxHp * 0.33 ? 2 : 3;
+
+    if (this.state === 'roar') {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        this.state = 'chase';
+        this.slamCd = Math.min(this.slamCd, 1.3);
+      }
+      return;
     }
-    this.speed = phase === 1 ? 56 : phase === 2 ? 70 : 86;
-    this.slamCd -= dt;
-    this.ringCd -= dt;
-    this.addCd -= dt;
+
+    if (this.state === 'stagger') {
+      this.timer -= dt;
+      this.staggerT = Math.max(0, this.timer);
+      this.coreExposed = true;
+      if (this.timer <= 0) {
+        for (const b of this.braziers) b.lit = false;
+        this.coreExposed = false;
+        this.armor = true;
+        this.seeds = [];
+        this.thorns = [];
+        if (wantPhase > this.phase) {
+          this.enterPhase(wantPhase, game);
+        } else {
+          this.state = 'chase';
+          this.slamCd = 1.5;
+          this.ringCd = 2.2;
+          this.dashCd = 3.0;
+          this.addCd = 6.5;
+          this.volleyCd = 1.8;
+          game.showToast(STORY.hints.brazierWait, 3.2);
+          game.audio.roar();
+        }
+      }
+      return;
+    }
 
     if (this.state === 'windup') {
       this.timer -= dt;
       this.slamProg = 1 - Math.max(0, this.timer) / this.slamDur;
       if (this.timer <= 0) {
-        const rr = 104;
-        if (!p.dead && Math.hypot(p.x - this.slamX, p.y - this.slamY) < rr + p.r) {
-          p.takeDamage(22, game, this.slamX, this.slamY);
+        const rr = this.slamR;
+        if (!p.dead && Math.hypot(p.x - this.slamX, p.y - this.slamY) < rr + p.r * 0.4) {
+          p.takeDamage(this.phase === 3 ? 24 : this.phase === 2 ? 22 : 20, game, this.slamX, this.slamY);
         }
-        game.shake(13);
+        game.shake(14);
         game.audio.slam();
         game.spawnBurst(this.slamX, this.slamY, [214, 194, 152], 26, 270, 0.8, 0.4);
-        game.ringEffects.push({ x: this.slamX, y: this.slamY, r: 26, maxR: rr + 20, life: 0.45, maxLife: 0.45, color: '255,172,120' });
-        this.state = 'recover';
-        this.timer = 0.42;
+        game.ringEffects.push({
+          x: this.slamX,
+          y: this.slamY,
+          r: 26,
+          maxR: rr + 24,
+          life: 0.5,
+          maxLife: 0.5,
+          color: '255,192,130',
+        });
+        this.cracks.push({ x: this.slamX, y: this.slamY, r: rr * 0.92, life: 7, maxLife: 7 });
+        this.dropSeed(game, this.slamX + (Math.random() - 0.5) * 26, this.slamY + (Math.random() - 0.5) * 26);
+        if (this.comboLeft > 0) {
+          this.comboLeft--;
+          this.startSlam(game, p, 0.56, 0.5);
+        } else {
+          this.state = 'recover';
+          this.timer = this.phase === 3 ? 0.32 : this.phase === 2 ? 0.4 : 0.5;
+        }
       }
       return;
     }
+
     if (this.state === 'recover') {
       this.timer -= dt;
       if (this.timer <= 0) this.state = 'chase';
       return;
     }
 
-    // Persecución
+    if (this.state === 'dashWindup') {
+      this.timer -= dt;
+      this.phaseFlash = Math.max(this.phaseFlash, 0.12);
+      if (this.timer <= 0) {
+        const dx = this.dashAimX - this.x;
+        const dy = this.dashAimY - this.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const sp = this.phase === 3 ? 540 : 470;
+        this.dashVx = (dx / d) * sp;
+        this.dashVy = (dy / d) * sp;
+        this.timer = 0.62;
+        this.dashHits = 0;
+        this.dashDropped = false;
+        this._dashTrailT = 0;
+        this.state = 'dash';
+        game.audio.dashEnemy();
+      }
+      return;
+    }
+
+    if (this.state === 'dash') {
+      this.timer -= dt;
+      this.x += this.dashVx * dt;
+      this.y += this.dashVy * dt;
+      if (Math.random() < 0.75) {
+        game.spawnParticle({
+          x: this.x + (Math.random() - 0.5) * 40,
+          y: this.y + 8 + (Math.random() - 0.5) * 20,
+          vx: -this.dashVx * 0.08 + (Math.random() - 0.5) * 40,
+          vy: -this.dashVy * 0.08 + (Math.random() - 0.5) * 30,
+          life: 0.4,
+          maxLife: 0.4,
+          size: 5 + Math.random() * 5,
+          color: 'rgba(120,150,110,',
+          grav: 0,
+          glow: false,
+        });
+      }
+      this._dashTrailT -= dt;
+      if (this._dashTrailT <= 0) {
+        this._dashTrailT = 0.075;
+        this.thorns.push({ x: this.x, y: this.y + 6, t: 0, delay: 0.62, r: 64, done: false, life: 0.42 });
+      }
+      if (!p.dead && this.dashHits < 1 && Math.hypot(p.x - this.x, p.y - this.y) < this.r + p.r - 4) {
+        const ok = p.takeDamage(18, game, this.x, this.y);
+        if (ok) {
+          this.dashHits++;
+          p.kx += this.dashVx * 0.45;
+          p.ky += this.dashVy * 0.45;
+        }
+      }
+      const ax = this.x - arena.x;
+      const ay = this.y - arena.y;
+      const ad = Math.hypot(ax, ay) || 1;
+      const maxR = arena.r - 58;
+      let hitWall = false;
+      if (ad > maxR) {
+        this.x = arena.x + (ax / ad) * maxR;
+        this.y = arena.y + (ay / ad) * maxR;
+        hitWall = true;
+      }
+      if (this.timer <= 0 || hitWall) {
+        if (!this.dashDropped) {
+          this.dashDropped = true;
+          this.dropSeed(game, this.x, this.y + 14);
+          game.shake(9);
+          game.audio.slam();
+          game.spawnBurst(this.x, this.y + 6, [190, 170, 130], 14, 200, 0.6, 0.3);
+        }
+        this.state = 'recover';
+        this.timer = 0.55;
+      }
+      return;
+    }
+
+    // ---- Persecución y patrones ----
+    if (wantPhase > this.phase) {
+      this.enterPhase(wantPhase, game);
+      return;
+    }
+    if (this.contactCd > 0) this.contactCd -= dt;
+    this.slamCd -= dt;
+    this.ringCd -= dt;
+    this.volleyCd -= dt;
+    this.dashCd -= dt;
+    this.addCd -= dt;
+    this.spiralCd -= dt;
+    const speed = this.phase === 1 ? 52 : this.phase === 2 ? 64 : 76;
+
     const dx = p.x - this.x;
     const dy = p.y - this.y;
     const d = Math.hypot(dx, dy) || 1;
-    if (!p.dead) {
-      if (d > this.r + p.r - 12) {
-        this.x += (dx / d) * this.speed * dt;
-        this.y += (dy / d) * this.speed * dt;
+    if (!p.dead && d > this.r + p.r - 10) {
+      this.x += (dx / d) * speed * dt;
+      this.y += (dy / d) * speed * dt;
+    }
+    if (!p.dead && this.contactCd <= 0 && d < this.r + p.r - 14) {
+      const ang = Math.atan2(dy, dx);
+      p.takeDamage(10, game, this.x - Math.cos(ang) * 20, this.y - Math.sin(ang) * 20);
+      p.kx += Math.cos(ang) * 240;
+      p.ky += Math.sin(ang) * 240;
+      this.contactCd = 0.8;
+    }
+
+    // Espiral de esporas (fase 3)
+    if (this.phase >= 3) {
+      if (this.spiralCd <= 0) {
+        this.spiralCd = 5.4;
+        this.spiralTimer = 1.55;
+        this.spiralAngle = Math.random() * TAU;
       }
-      if (d < this.r + p.r - 14 && p.invuln <= 0 && p.dashTime <= 0) {
-        const ang = Math.atan2(dy, dx);
-        p.takeDamage(12, game, this.x - Math.cos(ang) * 20, this.y - Math.sin(ang) * 20);
-        p.kx += Math.cos(ang) * 260;
-        p.ky += Math.sin(ang) * 260;
-      }
-      if (this.slamCd <= 0 && d < 440) {
-        this.startSlam(game, p);
-        return;
+      if (this.spiralTimer > 0) {
+        this.spiralTimer -= dt;
+        this.spiralEmit -= dt;
+        if (this.spiralEmit <= 0) {
+          this.spiralEmit = 0.085;
+          this.spiralAngle += 0.42;
+          for (let k = 0; k < 2; k++) {
+            const a = this.spiralAngle + k * Math.PI;
+            game.projectiles.push({
+              x: this.x + Math.cos(a) * 32,
+              y: this.y - 16 + Math.sin(a) * 32,
+              vx: Math.cos(a) * 156,
+              vy: Math.sin(a) * 156,
+              r: 7,
+              damage: 10,
+              life: 3.4,
+              kind: 'boss',
+            });
+          }
+          if (Math.random() < 0.35) game.audio.spore();
+        }
       }
     }
 
-    // Anillo de esporas (fase 2+)
-    if (phase >= 2 && this.ringCd <= 0) {
-      this.ringCd = phase === 3 ? 3.2 : 4.4;
-      const n = phase === 3 ? 14 : 10;
-      const off = Math.random() * TAU;
-      for (let i = 0; i < n; i++) {
-        const a = off + (i / n) * TAU;
-        const sp = phase === 3 ? 148 : 128;
-        game.projectiles.push({
-          x: this.x + Math.cos(a) * 30,
-          y: this.y - 16 + Math.sin(a) * 30,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          r: 7,
-          damage: 10,
-          life: 4.4,
-          kind: 'boss',
-        });
-      }
-      game.audio.spore();
-      game.spawnBurst(this.x, this.y - 18, [190, 120, 120], 12, 130, 0.5, 0.25);
+    // Prioridad de ataques
+    if (this.slamCd <= 0 && d < 560) {
+      this.comboLeft = this.phase >= 3 && Math.random() < 0.6 ? 1 : 0;
+      this.startSlam(game, p);
+      return;
     }
-
-    // Invocar larvas
-    if (phase >= 2 && this.addCd <= 0) {
-      this.addCd = phase === 3 ? 9 : 11.5;
-      const aliveAdds = game.enemies.filter((e) => !e.dead && e.summoned).length;
-      if (aliveAdds < (phase === 3 ? 3 : 2)) {
-        const ang = Math.random() * TAU;
-        const ax = this.x + Math.cos(ang) * 95;
-        const ay = this.y + Math.sin(ang) * 95;
-        const e = new Crawler(ax, ay, 3);
-        e.summoned = true;
-        e.aggro = true;
-        e.spawnT = 0.4;
-        game.enemies.push(e);
-        game.spawnBurst(ax, ay, [160, 220, 170], 10, 110, 0.5, 0.25);
-      }
+    if (this.phase >= 2 && this.dashCd <= 0 && d > 120) {
+      this.startDash(game, p);
+      return;
+    }
+    if (this.phase >= 2 && this.ringCd <= 0) {
+      this.fireRing(game);
+    }
+    if (this.volleyCd <= 0) {
+      this.fireVolley(game, p);
+    }
+    if (this.phase >= 2 && this.addCd <= 0) {
+      this.summonAdds(game);
     }
 
     // Mantener al jefe dentro del claro
-    const ac = game.world.arena;
-    const ddx = this.x - ac.x;
-    const ddy = this.y - ac.y;
+    const ddx = this.x - arena.x;
+    const ddy = this.y - arena.y;
     const dd = Math.hypot(ddx, ddy) || 1;
-    const maxR = ac.r - 46;
+    const maxR = arena.r - 60;
     if (dd > maxR) {
-      this.x = ac.x + (ddx / dd) * maxR;
-      this.y = ac.y + (ddy / dd) * maxR;
+      this.x = arena.x + (ddx / dd) * maxR;
+      this.y = arena.y + (ddy / dd) * maxR;
+    }
+  }
+
+  drawGround(ctx, game) {
+    const t = game.time;
+    // grietas de los golpes
+    for (const c of this.cracks) {
+      const a = clamp(c.life / c.maxLife, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 2.2) * 0.75;
+      ctx.strokeStyle = 'rgba(24,20,18,0.85)';
+      ctx.lineCap = 'round';
+      const n = 9;
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * TAU + c.x * 0.013;
+        ctx.lineWidth = k % 2 === 0 ? 5 : 2.6;
+        ctx.beginPath();
+        ctx.moveTo(c.x + Math.cos(ang) * 8, c.y + Math.sin(ang) * 8);
+        ctx.quadraticCurveTo(
+          c.x + Math.cos(ang + 0.14) * c.r * 0.5,
+          c.y + Math.sin(ang + 0.14) * c.r * 0.5,
+          c.x + Math.cos(ang - 0.05) * c.r * (0.72 + (k % 3) * 0.12),
+          c.y + Math.sin(ang - 0.05) * c.r * (0.72 + (k % 3) * 0.12)
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // espinas anunciadas / erupción
+    for (const th of this.thorns) {
+      ctx.save();
+      if (!th.done) {
+        const prog = clamp(th.t / th.delay, 0, 1);
+        const a = 0.28 + 0.34 * prog + 0.12 * Math.sin(t * 14);
+        ctx.fillStyle = `rgba(120,60,40,${0.12 + 0.15 * prog})`;
+        ctx.strokeStyle = `rgba(255,140,110,${a})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(th.x, th.y, th.r, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,206,150,${a})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(th.x, th.y, Math.max(4, th.r * (1 - prog)), 0, TAU);
+        ctx.stroke();
+      } else {
+        const a = clamp(th.life / 0.42, 0, 1);
+        ctx.globalAlpha = a;
+        for (let k = 0; k < 7; k++) {
+          const ang = (k / 7) * TAU + th.x * 0.01;
+          const rr = th.r * 0.52;
+          const bx = th.x + Math.cos(ang) * rr;
+          const by = th.y + Math.sin(ang) * rr * 0.8;
+          ctx.fillStyle = k % 2 ? '#3a5a40' : '#2c4636';
+          ctx.beginPath();
+          ctx.moveTo(bx - 7, by + 4);
+          ctx.lineTo(bx + Math.sin(ang + k) * 4, by - 28);
+          ctx.lineTo(bx + 7, by + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // braseros de raíz
+    for (const b of this.braziers || []) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(4,8,8,0.42)';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y + 6, 27, 9, 0, 0, TAU);
+      ctx.fill();
+      if (b.lit) {
+        const fl = 0.72 + 0.28 * Math.sin(t * 9 + b.ph);
+        ctx.globalCompositeOperation = 'lighter';
+        blob(ctx, b.x, b.y - 36, 96 * fl, [255, 196, 110], 0.34);
+        blob(ctx, b.x, b.y - 44, 50 * fl, [255, 236, 180], 0.5);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      // pedestal
+      ctx.fillStyle = '#4a4a44';
+      ctx.beginPath();
+      ctx.moveTo(b.x - 24, b.y + 6);
+      ctx.lineTo(b.x - 16, b.y - 12);
+      ctx.lineTo(b.x + 16, b.y - 12);
+      ctx.lineTo(b.x + 24, b.y + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#66655c';
+      ctx.fillRect(b.x - 13, b.y - 30, 26, 20);
+      ctx.fillStyle = b.lit ? '#7d6a4a' : '#3d4546';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 32, 25, 9, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = b.lit ? '#ffd27a' : '#232b2c';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 34, 20, 6, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = b.lit ? 'rgba(255,220,150,0.95)' : 'rgba(170,190,180,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 6, b.y - 20);
+      ctx.lineTo(b.x, b.y - 10);
+      ctx.lineTo(b.x + 6, b.y - 20);
+      ctx.stroke();
+      if (b.lit) {
+        for (let k = 0; k < 3; k++) {
+          const off = Math.sin(t * 7 + k * 2 + b.ph) * 3;
+          ctx.fillStyle = k === 0 ? 'rgba(255,150,80,0.85)' : k === 1 ? 'rgba(255,210,120,0.9)' : 'rgba(255,250,220,0.95)';
+          const hh = [38, 27, 17][k] * (0.9 + 0.1 * Math.sin(t * 11 + k));
+          const hw = [11, 8, 5][k];
+          ctx.beginPath();
+          ctx.moveTo(b.x - hw, b.y - 34);
+          ctx.quadraticCurveTo(b.x + off, b.y - 34 - hh, b.x + hw, b.y - 34);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      blob(ctx, b.x - 14, b.y + 2, 12, [70, 104, 68], 0.45);
+      ctx.restore();
+    }
+
+    // semillas de aurora
+    for (const s of this.seeds) {
+      const pop = Math.min(1, s.t / 0.3);
+      const bob = Math.sin(t * 4 + s.x * 0.01) * 3;
+      ctx.save();
+      ctx.translate(s.x, s.y - 8 + bob - (1 - pop) * 14);
+      ctx.globalCompositeOperation = 'lighter';
+      blob(ctx, 0, 0, 34 + 6 * Math.sin(t * 6), [255, 220, 140], 0.5);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#8fd6a0';
+      ctx.beginPath();
+      ctx.ellipse(6, -8, 5, 2.6, -0.5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffe9a8';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 7, 11, 0.2, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#fffaee';
+      ctx.beginPath();
+      ctx.ellipse(-2, -3, 2.5, 4.5, 0.2, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,230,170,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17 + 3 * Math.sin(t * 5), 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // telegrafía de la embestida
+    if (this.active && this.state === 'dashWindup') {
+      const prog = 1 - clamp(this.timer / (this.phase === 3 ? 0.52 : 0.66), 0, 1);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,120,90,${0.3 + 0.4 * prog})`;
+      ctx.lineWidth = 6;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(this.dashAimX, this.dashAimY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(255,190,140,${0.5 + 0.4 * prog})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(this.dashAimX, this.dashAimY, 46 + 26 * (1 - prog), 0, TAU);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
   draw(ctx, game) {
     const t = game.time;
-    const bob = Math.sin(t * 2.2 + this.bob) * 3;
-    const lift = this.state === 'windup' ? -Math.sin(Math.min(1, this.slamProg) * Math.PI) * 10 : 0;
+    const pl = game.player;
+    const bob = Math.sin(t * 2.2 + this.bob) * (this.state === 'stagger' ? 0.8 : 3);
+    let lift = 0;
+    if (this.state === 'windup') lift = -Math.sin(Math.min(1, this.slamProg) * Math.PI) * 12;
+    if (this.state === 'dashWindup') lift = -4;
+    const slump = this.state === 'stagger' ? 12 : 0;
     ctx.save();
     ctx.translate(this.x, this.y);
     // sombra
     ctx.fillStyle = 'rgba(2,6,8,0.48)';
     ctx.beginPath();
-    ctx.ellipse(0, 4, 62, 18, 0, 0, TAU);
+    ctx.ellipse(0, 4, 64, 19, 0, 0, TAU);
     ctx.fill();
-    ctx.translate(0, bob + lift);
+
+    // aura de fase
+    if (this.phase >= 2) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const au = this.phase === 3 ? 0.24 + 0.08 * Math.sin(t * 5) : 0.14;
+      blob(ctx, 0, -34, 96, [230, 120, 70], au);
+      ctx.restore();
+    }
+    if (this.state === 'stagger') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      blob(ctx, 0, -42, 120, [150, 235, 210], 0.22 + 0.06 * Math.sin(t * 4));
+      ctx.restore();
+    }
+    ctx.translate(0, bob + lift + slump);
+    if (this.state === 'stagger') ctx.rotate(0.06);
 
     // brazos
-    const armSwing = Math.sin(t * 1.6) * 6;
+    const armSwing = this.state === 'stagger' ? 14 : Math.sin(t * 1.6) * 6;
+    const armLift = this.state === 'windup' ? -Math.sin(Math.min(1, this.slamProg) * Math.PI) * 26 : 0;
     ctx.strokeStyle = '#31483c';
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-40, -26);
-    ctx.quadraticCurveTo(-74, -10 + armSwing, -64, 10);
+    ctx.quadraticCurveTo(-74, -10 + armSwing + armLift, -64, 10 + (this.state === 'stagger' ? 14 : 0));
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(40, -26);
-    ctx.quadraticCurveTo(74, -10 - armSwing, 64, 10);
+    ctx.quadraticCurveTo(74, -10 - armSwing + armLift, 64, 10 + (this.state === 'stagger' ? 14 : 0));
     ctx.stroke();
     // garras
     ctx.strokeStyle = '#24382f';
@@ -1171,8 +1776,8 @@ export class Boss {
     for (const s of [-1, 1]) {
       for (let k = -1; k <= 1; k++) {
         ctx.beginPath();
-        ctx.moveTo(s * 62, 8);
-        ctx.lineTo(s * 70 + k * 6, 18);
+        ctx.moveTo(s * 62, 8 + (this.state === 'stagger' ? 14 : 0));
+        ctx.lineTo(s * 70 + k * 6, 18 + (this.state === 'stagger' ? 14 : 0));
         ctx.stroke();
       }
     }
@@ -1191,7 +1796,7 @@ export class Boss {
     body.forEach(([bx, by, br]) => blob(ctx, bx - 12, by - 16, br * 0.5, [92, 124, 82], 0.7));
 
     if (this.phase === 3) {
-      blob(ctx, 0, -40, 64, [150, 50, 36], 0.22);
+      blob(ctx, 0, -40, 64, [150, 50, 36], 0.24);
     }
 
     // placas de piedra
@@ -1208,7 +1813,7 @@ export class Boss {
     ctx.lineTo(0, -36);
     ctx.stroke();
 
-    // flores y brotes
+    // flores y brotes a los hombros
     const flowers = [
       [-30, -62, [236, 150, 180]],
       [24, -70, [150, 230, 200]],
@@ -1224,41 +1829,149 @@ export class Boss {
       ctx.fill();
     });
 
-    // ojos rojos (miran hacia Nara)
-    const glow = 0.65 + 0.35 * Math.sin(t * 3.4) + (this.phase === 3 ? 0.25 : 0);
-    const pl = game.player;
+    // coraza de musgo o núcleo expuesto
+    if (this.armor) {
+      const plates = [
+        [-18, -54, 20, 23, 0],
+        [14, -56, 21, 22, 0],
+        [0, -34, 24, 20, 0],
+        [-26, -34, 14, 15, 0],
+        [26, -36, 14, 15, 0],
+      ];
+      for (const [px, py, rx, ry] of plates) {
+        ctx.save();
+        ctx.translate(px, py);
+        const pg = ctx.createLinearGradient(-rx, -ry, rx, ry);
+        pg.addColorStop(0, '#5d7a4e');
+        pg.addColorStop(0.55, '#3c573e');
+        pg.addColorStop(1, '#263b30');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(18,28,24,0.55)';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        // musgo y brillo
+        ctx.fillStyle = 'rgba(150,190,120,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.28, -ry * 0.35, rx * 0.42, ry * 0.3, -0.4, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      // grieta luminosa del núcleo asomando
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = 0.45 + 0.25 * Math.sin(t * 3.2);
+      blob(ctx, 0, -48, 18 + 3 * pulse, [140, 240, 210], 0.35 + 0.15 * pulse);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(160,240,214,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-5, -52);
+      ctx.lineTo(0, -46);
+      ctx.lineTo(6, -53);
+      ctx.stroke();
+    } else {
+      // placas rotas a los costados
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.translate(s * 32, -40);
+        ctx.rotate(s * 0.35);
+        ctx.fillStyle = '#33493a';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 19, 0, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(16,26,22,0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // núcleo expuesto
+      const beat = 0.5 + 0.5 * Math.sin(t * 6.4);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      blob(ctx, 0, -48, 54 + 8 * beat, [120, 236, 208], 0.42 + 0.1 * beat);
+      blob(ctx, 0, -48, 30 + 5 * beat, [255, 240, 190], 0.55);
+      ctx.restore();
+      const cg = ctx.createRadialGradient(-4, -54, 2, 0, -48, 22);
+      cg.addColorStop(0, '#fff8dc');
+      cg.addColorStop(0.45, '#ffe08a');
+      cg.addColorStop(0.8, '#6fe0c0');
+      cg.addColorStop(1, '#2c7d70');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(0, -48, 17 + 2 * beat, 20 + 2 * beat, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,244,206,0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -48, 27 + 5 * beat, 0, TAU);
+      ctx.stroke();
+      // venas de luz hacia los hombros
+      ctx.strokeStyle = 'rgba(160,244,214,0.7)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-12, -42);
+      ctx.quadraticCurveTo(-30, -36, -40, -44);
+      ctx.moveTo(12, -42);
+      ctx.quadraticCurveTo(30, -36, 40, -44);
+      ctx.stroke();
+    }
+
+    // ojos rojos (miran hacia Emma) o cerrados si está aturdido
     const lookA = pl ? Math.atan2(pl.y - this.y, pl.x - this.x) : 0;
     const lx = Math.cos(lookA) * 4.5;
     const ly = Math.sin(lookA) * 3;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    blob(ctx, -15 + lx, -46 + ly, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
-    blob(ctx, 12 + lx, -46 + ly, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
-    ctx.restore();
-    ctx.fillStyle = '#ff5a44';
-    ctx.beginPath();
-    ctx.ellipse(-15 + lx, -46 + ly, 5.4, 3.7, 0.15, 0, TAU);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(12 + lx, -46 + ly, 5.4, 3.7, -0.15, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = '#ffd6b4';
-    ctx.beginPath();
-    ctx.arc(-16 + lx, -47 + ly, 1.6, 0, TAU);
-    ctx.arc(11 + lx, -47 + ly, 1.6, 0, TAU);
-    ctx.fill();
+    if (this.state === 'stagger') {
+      ctx.strokeStyle = 'rgba(255,170,140,0.75)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(-15 + lx, -46 + ly, 5.5, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12 + lx, -46 + ly, 5.5, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    } else {
+      const glow = 0.65 + 0.35 * Math.sin(t * 3.4) + (this.phase === 3 ? 0.25 : 0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      blob(ctx, -15 + lx, -46 + ly, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
+      blob(ctx, 12 + lx, -46 + ly, 22 + glow * 6, [255, 80, 60], 0.45 + 0.2 * glow);
+      ctx.restore();
+      ctx.fillStyle = this.phase === 3 ? '#ff6a4a' : '#ff5a44';
+      ctx.beginPath();
+      ctx.ellipse(-15 + lx, -46 + ly, 5.4, 3.7, 0.15, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(12 + lx, -46 + ly, 5.4, 3.7, -0.15, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffd6b4';
+      ctx.beginPath();
+      ctx.arc(-16 + lx, -47 + ly, 1.6, 0, TAU);
+      ctx.arc(11 + lx, -47 + ly, 1.6, 0, TAU);
+      ctx.fill();
+    }
 
     // boca
     ctx.strokeStyle = 'rgba(10,14,16,0.85)';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(-16, -26);
-    ctx.quadraticCurveTo(0, -16, 16, -26);
+    ctx.quadraticCurveTo(0, this.state === 'stagger' ? -8 : -16, 16, -26);
     ctx.stroke();
 
     if (this.hitFlash > 0) {
+      ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      blob(ctx, 0, -44, 64, [255, 240, 220], 0.5 * (this.hitFlash / 0.12));
+      blob(ctx, 0, -44, 66, [255, 240, 220], 0.5 * (this.hitFlash / 0.12));
+      ctx.restore();
+    }
+    if (this.phaseFlash > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      blob(ctx, 0, -48, 88, this.phase === 3 ? [255, 150, 110] : [255, 220, 160], 0.35 * this.phaseFlash);
+      ctx.restore();
     }
     ctx.restore();
   }

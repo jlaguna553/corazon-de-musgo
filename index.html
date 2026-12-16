@@ -43,21 +43,22 @@
         <button id="btn-codex" class="btn ghost compact">Códice</button>
         <button id="btn-cine" class="btn ghost compact">Cine</button>
         <button id="btn-how" class="btn ghost compact">Cómo jugar</button>
-        <button id="btn-gfx" class="btn ghost compact">Gráficos: 3D</button>
+        <button id="btn-gfx" class="btn ghost compact">Gráficos: 2D</button>
       </div>
       <div id="how-card" class="how-card hidden">
         <div class="how-row"><span class="kbd">WASD / Flechas</span><span>Moverse</span></div>
-        <div class="how-row"><span class="kbd">Ratón</span><span>Apuntar: Nara gira hacia el cursor</span></div>
+        <div class="how-row"><span class="kbd">Ratón</span><span>Apuntar: Emma gira hacia el cursor</span></div>
         <div class="how-row"><span class="kbd">Espacio / J / Clic</span><span>Atacar en arco: encadena 3 golpes (el tercero es un tajo amplio con asistencia de apuntado)</span></div>
         <div class="how-row"><span class="kbd">Shift / K</span><span>Esquivar: invulnerable un instante; puedes encadenar ataque justo después</span></div>
         <div class="how-row"><span class="kbd">E / Enter</span><span>Interactuar: santuario, altares, monolitos, barrera</span></div>
+        <div class="how-row"><span class="kbd">Tab</span><span>Mapa de Valdeluz: todos los objetivos, regiones y progreso</span></div>
         <div class="how-row"><span class="kbd">C</span><span>Códice de Valdeluz: lore desbloqueado</span></div>
         <div class="how-row"><span class="kbd">Esc / P</span><span>Pausa</span></div>
         <div class="how-row"><span class="kbd">M</span><span>Silenciar / activar sonido</span></div>
         <div class="how-row"><span class="kbd">Gráficos</span><span>Alterna entre escena 3D (WebGL) y modo 2D (Canvas)</span></div>
-        <div class="how-tip">Reúne las 16 Esquirlas de Aurora, enciende los altares y entra en el claro del sureste. En móvil usa el joystick y los botones en pantalla.</div>
+        <div class="how-tip">Cuatro páginas, 16 Esquirlas de Aurora, 3 altares, 4 monolitos y 8 faroles. En el claro del sureste, el Guardián de Musgo baila en tres tiempos: esquiva, recoge las Semillas de Aurora que sueltan sus golpes, plántalas en los tres braseros y ataca su núcleo cuando quede expuesto. En móvil usa el joystick y los botones en pantalla.</div>
       </div>
-      <div class="title-foot">Prototipo web · Escena 3D (Three.js) + Canvas 2D · Sin assets externos · Sonido procedural</div>
+      <div class="title-foot">Prototipo web · Arte 2D (Canvas) · 3D opcional experimental · Sin assets externos · Sonido procedural</div>
     </div>
 
     <div id="intro-screen" class="overlay hidden">
@@ -86,8 +87,9 @@
         <p class="panel-body small">El bosque espera.</p>
         <div class="btn-col">
           <button id="btn-resume" class="btn">Continuar</button>
+          <button id="btn-pause-map" class="btn ghost">Mapa de Valdeluz</button>
           <button id="btn-pause-codex" class="btn ghost">Códice de Valdeluz</button>
-          <button id="btn-pause-gfx" class="btn ghost">Gráficos: 3D</button>
+          <button id="btn-pause-gfx" class="btn ghost">Gráficos: 2D</button>
           <button id="btn-pause-mute" class="btn ghost">Sonido: activado</button>
           <button id="btn-quit" class="btn ghost">Volver al título</button>
         </div>
@@ -126,6 +128,28 @@
         </div>
         <div class="btn-row center">
           <button id="btn-codex-close" class="btn">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="map-screen" class="overlay hidden map-overlay">
+      <div class="panel map-panel">
+        <div class="map-head">
+          <div>
+            <div class="panel-kicker">Cartografía del cuento</div>
+            <h2 class="panel-title left">Mapa de Valdeluz</h2>
+          </div>
+          <div class="map-progress" id="map-progress"></div>
+        </div>
+        <div class="map-body">
+          <canvas id="map-canvas" width="860" height="612"></canvas>
+          <div class="map-side">
+            <div class="map-legend" id="map-legend"></div>
+            <div class="map-regions" id="map-regions"></div>
+          </div>
+        </div>
+        <div class="btn-row center">
+          <button id="btn-map-close" class="btn">Cerrar</button>
         </div>
       </div>
     </div>

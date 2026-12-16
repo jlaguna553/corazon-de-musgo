@@ -110,6 +110,7 @@ class Game {
     this.codexTab = 'all';
     this.codexReturn = 'title';
     this.cineReturn = 'title';
+    this.mapReturn = 'paused';
     this.camLead = { x: 0, y: 0 };
     this.heartTimer = 0;
     this.whisperTimer = 0;
@@ -162,7 +163,7 @@ class Game {
     this.lightCanvas = null;
     this.lightCtx = null;
     this.renderer3d = null;
-    this.renderMode = '3d';
+    this.renderMode = '2d';
     this.skipCinema = false;
     try {
       const cp = new URLSearchParams(window.location.search);
@@ -175,10 +176,10 @@ class Game {
       const params = new URLSearchParams(window.location.search);
       const qp = params.get('render');
       const stored = localStorage.getItem(RENDER_KEY);
-      const wanted = qp || stored || '3d';
-      this.renderMode = wanted === '2d' ? '2d' : '3d';
+      const wanted = qp || stored || '2d';
+      this.renderMode = wanted === '3d' ? '3d' : '2d';
     } catch (e) {
-      this.renderMode = '3d';
+      this.renderMode = '2d';
     }
 
     this.frame = this.frame.bind(this);
@@ -229,6 +230,12 @@ class Game {
       codexEntryHint: $('codex-entry-hint'),
       cine: $('cine-screen'),
       cineGrid: $('cine-grid'),
+      map: $('map-screen'),
+      mapCanvas: $('map-canvas'),
+      mapProgress: $('map-progress'),
+      mapLegend: $('map-legend'),
+      mapRegions: $('map-regions'),
+      btnPauseMap: $('btn-pause-map'),
     };
     $('btn-new').addEventListener('click', () => this.onNewClick());
     $('btn-continue').addEventListener('click', () => this.onContinueClick());
@@ -252,6 +259,9 @@ class Game {
     on('btn-codex-close', () => this.closeCodex());
     on('btn-cine-close', () => this.closeCine());
     on('btn-pause-codex', () => this.openCodex('paused'));
+    on('btn-pause-map', () => this.openMap('paused'));
+    on('btn-map-close', () => this.closeMap());
+    if (this.ui.map) this.ui.map.addEventListener('click', (e) => { if (e.target === this.ui.map) this.closeMap(); });
     if (this.ui.codex) this.ui.codex.addEventListener('click', (e) => { if (e.target === this.ui.codex) this.closeCodex(); });
     if (this.ui.cine) this.ui.cine.addEventListener('click', (e) => { if (e.target === this.ui.cine) this.closeCine(); });
     this.ui.btnSkipCinema.addEventListener('click', (e) => {
@@ -284,7 +294,7 @@ class Game {
   bindInput() {
     window.addEventListener('keydown', (e) => {
       const k = e.code;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(k)) e.preventDefault();
       if (k === 'KeyM' && !e.repeat) {
         this.toggleMute();
         return;
@@ -294,8 +304,17 @@ class Game {
         else if (this.state === 'title' || this.state === 'paused' || this.state === 'playing') this.toggleCodex();
         return;
       }
+      if (k === 'Tab' && !e.repeat) {
+        if (this.state === 'map') this.closeMap();
+        else if (this.state === 'title' || this.state === 'paused' || this.state === 'playing') this.toggleMap();
+        return;
+      }
       if (this.state === 'codex') {
         if (k === 'Escape') this.closeCodex();
+        return;
+      }
+      if (this.state === 'map') {
+        if (k === 'Escape') this.closeMap();
         return;
       }
       if (this.state === 'cine') {
@@ -342,6 +361,16 @@ class Game {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
       this.audio.ensure();
+      // Tocar el minimapa abre el Mapa de Valdeluz (también en táctil)
+      if (this.state === 'playing' && this.minimapRect) {
+        const mp = this.toCanvas(e);
+        const mr = this.minimapRect;
+        if (mp.x >= mr.x && mp.x <= mr.x + mr.w && mp.y >= mr.y && mp.y <= mr.y + mr.h) {
+          this.openMap('paused');
+          e.preventDefault();
+          return;
+        }
+      }
       if (e.pointerType === 'mouse') {
         if (e.button === 0) {
           this.updateMouse(e);
@@ -629,6 +658,7 @@ class Game {
       flags: this.flags,
       lore: Array.from(this.loreUnlocked || []),
       seenRegions: Array.from(this.seenRegions || []),
+      lanterns: this.world ? this.world.lanterns.filter((l) => l.lit).map((l) => l.id) : [],
       savedAt: Date.now(),
     };
     try {
@@ -640,7 +670,7 @@ class Game {
   }
 
   hideOverlays() {
-    const list = [this.ui.title, this.ui.intro, this.ui.dialogue, this.ui.pause, this.ui.dead, this.ui.ending, this.ui.codex, this.ui.cine];
+    const list = [this.ui.title, this.ui.intro, this.ui.dialogue, this.ui.pause, this.ui.dead, this.ui.ending, this.ui.codex, this.ui.cine, this.ui.map];
     for (const el of list) {
       if (el) el.classList.add('hidden');
     }
@@ -835,6 +865,287 @@ class Game {
     });
   }
 
+  lanternCount() {
+    return this.world ? this.world.lanterns.filter((l) => l.lit).length : 0;
+  }
+
+  lanternMaxHpBonus() {
+    const n = this.lanternCount();
+    return n * 4 + (n >= 8 ? 16 : 0);
+  }
+
+  applyLanternVitals(heal = 0) {
+    const p = this.player;
+    if (!p) return;
+    p.maxHp = 100 + this.lanternMaxHpBonus();
+    if (heal > 0) p.hp = Math.min(p.maxHp, p.hp + heal);
+    p.hp = Math.min(p.hp, p.maxHp);
+  }
+
+  onBossPhase(ph) {
+    const info = STORY.bossPhases && STORY.bossPhases[ph - 1];
+    if (!info) return;
+    this.showToast(`Fase ${ph} · ${info.name}: ${info.hint}`, 5.0);
+    if (this.boss) this.addFloater(this.boss.x, this.boss.y - 124, `FASE ${ph}`, '#ffcf8a', 28);
+  }
+
+  // ------------------------------------------------------------------ mapa de Valdeluz
+  toggleMap() {
+    if (this.state === 'map') this.closeMap();
+    else this.openMap(this.state === 'title' ? 'title' : 'paused');
+  }
+
+  openMap(returnTo = 'paused') {
+    if (returnTo === 'paused' && this.state === 'playing') this.pauseGame();
+    if (returnTo === 'paused' && this.state !== 'paused') return;
+    this.mapReturn = returnTo;
+    this.ui.title.classList.add('hidden');
+    this.ui.pause.classList.add('hidden');
+    this.ui.codex.classList.add('hidden');
+    this.ui.map.classList.remove('hidden');
+    this.state = 'map';
+    this.input.keys.clear();
+    this.input.mouse.down = false;
+    this.input.attackHeld = false;
+    if (this.audio.blip) this.audio.blip();
+    this.renderMap();
+  }
+
+  closeMap() {
+    if (this.state !== 'map') return;
+    this.ui.map.classList.add('hidden');
+    if (this.mapReturn === 'title') {
+      this.state = 'title';
+      this.ui.title.classList.remove('hidden');
+      this.refreshTitle();
+    } else {
+      this.state = 'paused';
+      this.ui.pause.classList.remove('hidden');
+    }
+    if (this.audio.blip) this.audio.blip();
+  }
+
+  _mapIcon(ctx, kind, x, y, lit, time, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (kind === 'shard') {
+      const r = 4.6 * scale + (lit ? 0.7 * Math.sin(time * 4 + x) : 0);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = lit ? 'rgba(255,226,150,0.96)' : 'rgba(80,88,82,0.6)';
+      ctx.strokeStyle = lit ? 'rgba(60,40,10,0.85)' : 'rgba(20,26,24,0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.strokeRect(-r, -r, r * 2, r * 2);
+    } else if (kind === 'altar') {
+      const r = 5 * scale;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = lit ? '#8ff0d4' : 'rgba(124,132,130,0.9)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(12,20,18,0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.42, 0, TAU);
+      ctx.fillStyle = lit ? '#fff4cf' : '#2a3232';
+      ctx.fill();
+    } else if (kind === 'tablet') {
+      const r = 4.6 * scale;
+      ctx.fillStyle = lit ? 'rgba(214,190,240,0.95)' : 'rgba(96,92,110,0.75)';
+      ctx.strokeStyle = 'rgba(14,14,22,0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-r * 0.72, -r, r * 1.44, r * 2);
+      ctx.strokeRect(-r * 0.72, -r, r * 1.44, r * 2);
+    } else if (kind === 'lantern') {
+      const r = 4.8 * scale;
+      if (lit) {
+        ctx.globalAlpha = 0.32;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2.1, 0, TAU);
+        ctx.fillStyle = '#ffc86a';
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.25);
+      ctx.quadraticCurveTo(r, -r * 0.2, r * 0.55, r);
+      ctx.lineTo(-r * 0.55, r);
+      ctx.quadraticCurveTo(-r, -r * 0.2, 0, -r * 1.25);
+      ctx.closePath();
+      ctx.fillStyle = lit ? '#ffd27a' : 'rgba(96,102,100,0.8)';
+      ctx.fill();
+      ctx.strokeStyle = lit ? '#7a4c16' : 'rgba(20,26,24,0.85)';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    } else if (kind === 'gate') {
+      ctx.strokeStyle = '#ffae8c';
+      ctx.lineWidth = 2.2 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-5 * scale, -5 * scale);
+      ctx.lineTo(5 * scale, 5 * scale);
+      ctx.moveTo(5 * scale, -5 * scale);
+      ctx.lineTo(-5 * scale, 5 * scale);
+      ctx.stroke();
+    } else if (kind === 'boss') {
+      const r = 6 * scale + 0.7 * Math.sin(time * 5);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = '#ff6a52';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20,8,8,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#2a0c0c';
+      ctx.beginPath();
+      ctx.arc(-r * 0.34, -r * 0.12, r * 0.16, 0, TAU);
+      ctx.arc(r * 0.34, -r * 0.12, r * 0.16, 0, TAU);
+      ctx.fill();
+    } else if (kind === 'shrine') {
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.4 * scale, 0, TAU);
+      ctx.fillStyle = 'rgba(255,246,214,0.95)';
+      ctx.fill();
+      ctx.strokeStyle = '#c97a3e';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else if (kind === 'player') {
+      ctx.rotate(this.player ? this.player.aim + Math.PI / 2 : 0);
+      ctx.beginPath();
+      ctx.moveTo(0, -7.5 * scale);
+      ctx.lineTo(5 * scale, 5 * scale);
+      ctx.lineTo(0, 2.6 * scale);
+      ctx.lineTo(-5 * scale, 5 * scale);
+      ctx.closePath();
+      ctx.fillStyle = '#fff6e2';
+      ctx.fill();
+      ctx.strokeStyle = '#b8323a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawMapMarkers(ctx, mapX, mapY, mapW, mapH, big, time) {
+    const w = this.world;
+    const mx = (x) => mapX + (x / w.width) * mapW;
+    const my = (y) => mapY + (y / w.height) * mapH;
+    const s = big ? 1.55 : 0.82;
+    if (big) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '600 15px Georgia, "Times New Roman", serif';
+      for (const b of BIOMES) {
+        const bx = mx(b.cx * w.width);
+        const by = my(b.cy * w.height);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(8,12,12,0.55)';
+        ctx.strokeText(b.name.toUpperCase(), bx, by);
+        ctx.fillStyle = 'rgba(255,246,226,0.78)';
+        ctx.fillText(b.name.toUpperCase(), bx, by);
+      }
+      ctx.restore();
+    }
+    this._mapIcon(ctx, 'shrine', mx(w.shrine.x), my(w.shrine.y), true, time, s * 0.9);
+    for (const sh of w.shards) this._mapIcon(ctx, 'shard', mx(sh.x), my(sh.y), !sh.collected, time, s);
+    for (const a of w.altars) this._mapIcon(ctx, 'altar', mx(a.x), my(a.y), a.lit, time, s);
+    for (const t of w.tablets) this._mapIcon(ctx, 'tablet', mx(t.x), my(t.y), t.read, time, s);
+    for (const l of w.lanterns) this._mapIcon(ctx, 'lantern', mx(l.x), my(l.y), l.lit, time, s);
+    if (w.barrierLocked && !this.arenaActive) this._mapIcon(ctx, 'gate', mx(w.gate.x), my(w.gate.y), true, time, s);
+    if (!this.bossDefeated) {
+      const bx = this.boss && this.arenaActive ? this.boss.x : w.arena.x;
+      const by = this.boss && this.arenaActive ? this.boss.y : w.arena.y;
+      this._mapIcon(ctx, 'boss', mx(bx), my(by), true, time, s);
+    }
+    if (this.player) this._mapIcon(ctx, 'player', mx(this.player.x), my(this.player.y), true, time, s);
+    if (this.state === 'playing' || this.state === 'paused' || this.state === 'map') {
+      const vx = mx(this.cam.x);
+      const vy = my(this.cam.y);
+      const vw = Math.min((W / w.width) * mapW, mapW);
+      const vh = Math.min((H / w.height) * mapH, mapH);
+      ctx.save();
+      ctx.strokeStyle = big ? 'rgba(255,248,230,0.8)' : 'rgba(255,248,230,0.5)';
+      ctx.lineWidth = big ? 2 : 1;
+      ctx.strokeRect(clamp(vx, mapX, mapX + mapW - vw), clamp(vy, mapY, mapY + mapH - vh), vw, vh);
+      ctx.restore();
+    }
+  }
+
+  renderMap() {
+    const cv = this.ui.mapCanvas;
+    if (!cv) return;
+    const w = this.world;
+    const ctx = cv.getContext('2d');
+    const Wc = cv.width;
+    const Hc = cv.height;
+    ctx.clearRect(0, 0, Wc, Hc);
+    ctx.drawImage(w.miniBase, 0, 0, Wc, Hc);
+    const vg = ctx.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.35, Wc / 2, Hc / 2, Hc * 0.8);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(4,8,8,0.5)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, Wc, Hc);
+    const ax = (w.arena.x / w.width) * Wc;
+    const ay = (w.arena.y / w.height) * Hc;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,150,120,0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(ax, ay, (w.arena.r / w.width) * Wc, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+    this._drawMapMarkers(ctx, 0, 0, Wc, Hc, true, this.time);
+
+    const lanterns = w.lanterns.filter((l) => l.lit).length;
+    const altars = w.altars.filter((a) => a.lit).length;
+    const tablets = w.tablets.filter((t) => t.read).length;
+    if (this.ui.mapProgress) {
+      this.ui.mapProgress.innerHTML = `<b>${this.shardsCount}/16</b> Esquirlas · <b>${altars}/3</b> Altares<br><b>${tablets}/4</b> Monolitos · <b>${lanterns}/8</b> Faroles`;
+    }
+    if (this.ui.mapLegend) {
+      const items = [
+        ['dia', '#ffe28f', 'Esquirla'],
+        ['dia', '#5c665e', 'Esquirla recogida'],
+        ['dot', '#8ff0d4', 'Altar encendido'],
+        ['dot', '#7c8482', 'Altar apagado'],
+        ['sq', '#d6bef0', 'Monolito leído'],
+        ['sq', '#5d5a6e', 'Monolito sin leer'],
+        ['dot', '#ffd27a', 'Farol encendido'],
+        ['dot', '#555f5f', 'Farol apagado'],
+        ['dot', '#ff6a52', 'Guardián de Musgo'],
+        ['dia', '#e9a27d', 'Barrera de espinas'],
+        ['dot', '#fff6e2', 'Emma'],
+        ['dot', '#ffe9b0', 'Santuario'],
+      ];
+      this.ui.mapLegend.innerHTML = items
+        .map(([shape, col, label]) => {
+          const style = shape === 'dia' ? `background:${col};transform:rotate(45deg)` : `background:${col}`;
+          return `<span class="lg"><i class="${shape}" style="${style}"></i>${label}</span>`;
+        })
+        .join('');
+    }
+    if (this.ui.mapRegions) {
+      const regions = [];
+      for (let r = 0; r < 4; r++) {
+        const b = BIOMES[r];
+        const sh = w.shards.filter((s2) => s2.region === r && s2.collected).length;
+        const al = w.altars.find((a) => a.id === r + 1);
+        const tb = w.tablets.find((t) => t.id === r + 1);
+        const ln = w.lanterns.filter((l) => l.region === r && l.lit).length;
+        const bossRow = r === 3 ? `<span class="${this.bossDefeated ? 'ok' : 'no'}">${this.bossDefeated ? '✓' : '○'} Guardián</span><span></span>` : '';
+        regions.push(`<div class="map-reg"><h4>${b.name}<span>${b.sub}</span></h4><div class="rows">
+          <span class="${sh >= 4 ? 'ok' : 'no'}">${sh >= 4 ? '✓' : '○'} Esquirlas ${sh}/4</span>
+          <span class="${al && al.lit ? 'ok' : 'no'}">${al && al.lit ? '✓' : '○'} Altar</span>
+          <span class="${tb && tb.read ? 'ok' : 'no'}">${tb && tb.read ? '✓' : '○'} Monolito</span>
+          <span class="${ln >= 2 ? 'ok' : 'no'}">${ln >= 2 ? '✓' : '○'} Faroles ${ln}/2</span>
+          ${bossRow}
+        </div></div>`);
+      }
+      this.ui.mapRegions.innerHTML = regions.join('');
+    }
+  }
+
   queueWhisper(region, delay = 1.2) {
     const txt = region === 'codex' ? STORY.hints.codex : STORY.regionWhispers && STORY.regionWhispers[region];
     if (!txt) return;
@@ -864,14 +1175,14 @@ class Game {
       goIntro();
       return;
     }
-    // Introducción del mundo y, después, retrato de Nara.
+    // Introducción del mundo y, después, retrato de Emma.
     // Si el jugador pulsa «Saltar» en la primera, va directo al prólogo.
     this.playCinema('intro', (skipped) => {
       if (skipped || this.skipCinema) {
         goIntro();
         return;
       }
-      this.playCinema('nara', goIntro);
+      this.playCinema('emma', goIntro);
     });
   }
 
@@ -894,7 +1205,7 @@ class Game {
     this.ui.cinemaLoading.classList.remove('hidden');
     this.ui.cinema.classList.remove('hidden');
     v.muted = false;
-    v.src = kind === 'boss' ? 'videos/intro_jefe.mp4' : kind === 'nara' ? 'videos/intro_nara.mp4' : 'videos/intro_juego.mp4';
+    v.src = kind === 'boss' ? 'videos/intro_jefe.mp4' : kind === 'emma' ? 'videos/intro_emma.mp4' : 'videos/intro_juego.mp4';
     try {
       v.currentTime = 0;
     } catch (e) {
@@ -962,7 +1273,7 @@ class Game {
     this.seenRegions.add(this.currentRegion);
     this.audio.setMood(0);
     this.setBanner(this.currentRegion, 3.0, 0.1);
-    this.showToast('Bienvenida de nuevo a Valdeluz, Nara.', 3.2);
+    this.showToast('Bienvenida de nuevo a Valdeluz, Emma.', 3.2);
     this.saveTimer = 12;
   }
 
@@ -978,6 +1289,9 @@ class Game {
     this.world.tablets.forEach((t) => {
       t.read = (data.tablets || []).includes(t.id);
     });
+    this.world.lanterns.forEach((l) => {
+      l.lit = (data.lanterns || []).includes(l.id);
+    });
     this.bossDefeated = !!data.bossDefeated;
     this.world.barrierLocked = !this.bossDefeated && this.shardsCount < 16;
     this.world.arenaActive = false;
@@ -988,6 +1302,7 @@ class Game {
     this.flags = data.flags || {};
     this.hintFlags = { kill: true, dash: true, shard: true };
     this.loreUnlocked = new Set(Array.isArray(data.lore) ? data.lore : []);
+    if (this.loreUnlocked.has('nara')) this.loreUnlocked.add('emma');
     this.ensureStartLore();
     this.seenRegions = new Set(Array.isArray(data.seenRegions) ? data.seenRegions : []);
     this.camLead = { x: 0, y: 0 };
@@ -997,7 +1312,8 @@ class Game {
     const px = data.player.x || this.world.spawn.x;
     const py = data.player.y || this.world.spawn.y;
     this.player = new Player(px, py);
-    this.player.hp = clamp(data.player.hp ?? 100, 1, 100);
+    this.applyLanternVitals(0);
+    this.player.hp = clamp(data.player.hp ?? 100, 1, this.player.maxHp);
     const cp = data.checkpoint || { x: this.world.spawn.x, y: this.world.spawn.y };
     this.checkpoint = { x: cp.x, y: cp.y };
     this.ghosts = [];
@@ -1017,6 +1333,7 @@ class Game {
     this.world.shards.forEach((s) => (s.collected = false));
     this.world.altars.forEach((a) => (a.lit = false));
     this.world.tablets.forEach((t) => (t.read = false));
+    this.world.lanterns.forEach((l) => (l.lit = false));
     this.world.barrierLocked = true;
     this.world.arenaActive = false;
     this.shardsCount = 0;
@@ -1082,6 +1399,7 @@ class Game {
         else this.enemies.push(new Spitter(sp.x, sp.y, sp.region));
       }
       this.boss = new Boss(this.world.arena.x, this.world.arena.y - 8);
+      if (this.boss.setupArena) this.boss.setupArena(this.world.arena);
     }
   }
 
@@ -1121,6 +1439,7 @@ class Game {
     this.world.arenaActive = false;
     this.resetEnemies();
     this.player = new Player(this.checkpoint.x, this.checkpoint.y);
+    this.applyLanternVitals(0);
     this.player.hp = this.player.maxHp;
     this.projectiles = [];
     this.ringEffects = [];
@@ -1177,6 +1496,7 @@ class Game {
 
   onEnemyKilled(e) {
     this.stats.kills++;
+    if (e.bulb && this.boss && this.boss.active && this.bossFight.active) this.boss.dropSeed(this, e.x, e.y);
     this.spawnBurst(e.x, e.y - 10, [160, 214, 146], 16, 170, 0.65, 0.35);
     this.ringEffects.push({ x: e.x, y: e.y - 8, r: 8, maxR: 44, life: 0.35, maxLife: 0.35, color: '190,230,170' });
     if (Math.random() < 0.42 || (this.player.hp < 45 && Math.random() < 0.8)) {
@@ -1195,6 +1515,13 @@ class Game {
     this.bossFight.active = false;
     this.world.arenaActive = false;
     this.world.barrierLocked = false;
+    if (this.player) this.player.carryingSeed = false;
+    if (this.boss) {
+      this.boss.seeds = [];
+      this.boss.thorns = [];
+      this.boss.coreExposed = false;
+    }
+    this.showToast(STORY.bossVictoryToast, 3.2);
     this.projectiles = [];
     this.audio.setMood(0);
     this.audio.victory();
@@ -1285,8 +1612,8 @@ class Game {
     const dl = Math.hypot(dx, dy) || 1;
     this.checkpoint = { x: g.x - (dx / dl) * 96, y: g.y - (dy / dl) * 96 };
     this.audio.setMood(1);
-    this.banner = { title: 'GUARDIÁN DE MUSGO', sub: 'Corazón de musgo y brasas rojas', t: 0, dur: 3.0 };
-    this.showToast('¡El Guardián despierta! Esquiva sus golpes y ataca cuando se recupere.', 4.2);
+    this.banner = { title: 'GUARDIÁN DE MUSGO', sub: 'La Danza del Corazón', t: 0, dur: 3.0 };
+    this.showToast('¡El Guardián despierta! Sus golpes sueltan Semillas de Aurora: plántalas en los tres braseros con E.', 5.2);
     this.unlockLoreKey('boss', true);
     this.save();
   }
@@ -1337,6 +1664,10 @@ class Game {
     consider('shrine', s, s.x, s.y + 10, 112);
     for (const a of this.world.altars) consider('altar', a, a.x, a.y, 94);
     for (const t of this.world.tablets) consider('tablet', t, t.x, t.y, 84);
+    for (const l of this.world.lanterns) if (!l.lit) consider('lantern', l, l.x, l.y, 76);
+    if (this.boss && this.boss.active && this.bossFight.active && this.player.carryingSeed) {
+      for (const b of this.boss.braziers || []) if (!b.lit) consider('brazier', b, b.x, b.y, 80);
+    }
     if (this.world.barrierLocked && !this.arenaActive) consider('gate', this.world.gate, this.world.gate.x, this.world.gate.y, 100);
     return best;
   }
@@ -1346,7 +1677,9 @@ class Game {
     if (it.kind === 'shrine') return 'Descansar en el santuario · recuperar vida';
     if (it.kind === 'altar') return it.obj.lit ? `Descansar junto al ${it.obj.name}` : `Encender el ${it.obj.name}`;
     if (it.kind === 'tablet') return 'Leer el monolito';
-    if (it.kind === 'gate') return `Barrera de espinas — faltan ${Math.max(0, 16 - this.shardsCount)}`;
+    if (it.kind === 'lantern') return 'Encender el Farol de Aurora';
+    if (it.kind === 'brazier') return 'Plantar la Semilla de Aurora';
+    if (it.kind === 'gate') return `Barrera de espinas · faltan ${Math.max(0, 16 - this.shardsCount)}`;
     return '';
   }
 
@@ -1379,6 +1712,47 @@ class Game {
       if (!t.read) {
         t.read = true;
         this.save();
+      }
+    } else if (it.kind === 'lantern') {
+      const l = it.obj;
+      if (l.lit) return;
+      l.lit = true;
+      const count = this.lanternCount();
+      const added = this.unlockLoreKey('lantern1', count === 1 && !this.hintFlags.lantern);
+      if (count === 1) this.hintFlags.lantern = true;
+      this.applyLanternVitals(10);
+      this.audio.interact();
+      if (this.audio.chime) this.audio.chime();
+      this.spawnBurst(l.x, l.y - 34, [255, 222, 150], 22, 180, 0.9, 0.35);
+      this.ringEffects.push({ x: l.x, y: l.y - 30, r: 10, maxR: 96, life: 0.6, maxLife: 0.6, color: '255,220,150' });
+      this.addFloater(l.x, l.y - 66, `FAROL ${count}/8`, '#ffe6ac', 20);
+      if (count >= 8) {
+        this.unlockLoreKey('lantern8', true);
+        this.applyLanternVitals(24);
+        this.showToast('✦ Los ocho Faroles de Aurora arden. Bendición de los Ocho: +24 vida máxima.', 4.8);
+      } else {
+        this.showToast(`Farol de Aurora ${count}/8 encendido · +4 vida máxima.`, 2.8);
+      }
+      if (added && added.length && count < 8 && count > 1) {
+        this.showToast(`✦ Códice: «${added[0].title}»`, 2.8);
+      }
+      this.save();
+    } else if (it.kind === 'brazier') {
+      const b = it.obj;
+      if (!this.player.carryingSeed || b.lit) return;
+      this.player.carryingSeed = false;
+      b.lit = true;
+      this.audio.interact();
+      if (this.audio.heavy) this.audio.heavy();
+      this.spawnBurst(b.x, b.y - 34, [255, 214, 130], 24, 200, 0.9, 0.4);
+      this.ringEffects.push({ x: b.x, y: b.y - 30, r: 10, maxR: 112, life: 0.6, maxLife: 0.6, color: '255,214,140' });
+      const lit = this.boss.braziers.filter((z) => z.lit).length;
+      this.addFloater(b.x, b.y - 72, `BRASERO ${lit}/3`, '#ffe6ac', 20);
+      if (lit >= 3) {
+        this.boss.onAllBraziersLit(this);
+      } else {
+        this.showToast(`Brasero encendido (${lit}/3). La coraza del Guardián humea… +8 vida.`, 3.0);
+        this.player.heal(8);
       }
     } else if (it.kind === 'gate') {
       this.audio.blip();
@@ -1542,9 +1916,29 @@ class Game {
 
   objectiveText() {
     if (this.bossDefeated) return 'Valdeluz respira de nuevo';
-    if (this.shardsCount < 16) return `Reúne las Esquirlas de Aurora (${this.shardsCount}/16)`;
+    if (this.bossFight.active && this.boss && this.boss.alive) {
+      if (this.boss.state === 'stagger' || this.boss.coreExposed) return '¡Ataca el núcleo expuesto del Guardián!';
+      if (this.player && this.player.carryingSeed) return 'Planta la Semilla de Aurora en un brasero de raíz (E)';
+      const lit = this.boss.braziers ? this.boss.braziers.filter((b) => b.lit).length : 0;
+      return `Haz brotar Semillas con sus golpes y enciende los braseros (${lit}/3)`;
+    }
+    const lanterns = this.lanternCount();
+    if (this.shardsCount < 16) return `Reúne las 16 Esquirlas (${this.shardsCount}/16) · Faroles ${lanterns}/8`;
     if (!this.bossFight.active) return 'Entra en el claro del Guardián (sureste)';
     return 'Derrota al Guardián de Musgo';
+  }
+
+  objectiveTextShort() {
+    if (this.bossDefeated) return 'Valdeluz respira de nuevo';
+    if (this.bossFight.active && this.boss && this.boss.alive) {
+      if (this.boss.state === 'stagger' || this.boss.coreExposed) return '¡Ataca el núcleo expuesto!';
+      if (this.player && this.player.carryingSeed) return 'Planta la semilla en un brasero (E)';
+      const lit = this.boss.braziers ? this.boss.braziers.filter((b) => b.lit).length : 0;
+      return `Semillas → braseros (${lit}/3)`;
+    }
+    const ln = this.lanternCount();
+    if (this.shardsCount < 16) return `Esquirlas ${this.shardsCount}/16 · Faroles ${ln}/8`;
+    return 'Claro del Guardián (sureste)';
   }
 
   fmtTime(sec) {
@@ -1632,7 +2026,7 @@ class Game {
         }
       }
       if (this.audio.setTension) this.audio.setTension(tension);
-      if (pl.hp > 0 && pl.hp <= 30) {
+      if (pl.hp > 0 && pl.hp <= pl.maxHp * 0.3) {
         this.heartTimer -= dt;
         if (this.heartTimer <= 0) {
           this.heartTimer = 0.92;
@@ -1641,7 +2035,7 @@ class Game {
       } else {
         this.heartTimer = 0;
       }
-      if (!this.hintFlags.lowHp && pl.hp > 0 && pl.hp <= 26) {
+      if (!this.hintFlags.lowHp && pl.hp > 0 && pl.hp <= pl.maxHp * 0.26) {
         this.hintFlags.lowHp = true;
         this.showToast(STORY.hints.lowHp, 3.8);
       }
@@ -1925,6 +2319,7 @@ class Game {
 
     this.world.drawTerrain(ctx);
     this.drawGround(ctx, cam);
+    if (this.boss && !this.bossDefeated) this.boss.drawGround(ctx, this);
     this.world.drawGate(ctx, this.time, this.arenaActive);
 
     // Ordenación por Y (profundidad)
@@ -2461,17 +2856,18 @@ class Game {
       /* opcional */
     }
     // Objetivo
-    ctx.font = '13px "Trebuchet MS", "Segoe UI", sans-serif';
+    const objLine = portrait ? this.objectiveTextShort() : this.objectiveText();
+    ctx.font = `${portrait ? 12 : 13}px "Trebuchet MS", "Segoe UI", sans-serif`;
     ctx.fillStyle = 'rgba(255,246,225,0.86)';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(8,12,14,0.55)';
-    ctx.strokeText(this.objectiveText(), cx, sY + 48);
-    ctx.fillText(this.objectiveText(), cx, sY + 48);
+    ctx.strokeText(objLine, cx, sY + 48);
+    ctx.fillText(objLine, cx, sY + 48);
 
-    // --- Barra del jefe
+    // --- Barra del jefe (La Danza del Corazón)
     if (this.bossFight.active && this.boss && this.boss.alive) {
       const b = this.boss;
-      const bossNameY = portrait ? 154 : 106;
+      const bossNameY = portrait ? 158 : 106;
       ctx.font = `bold ${portrait ? 14 : 15}px Georgia, "Times New Roman", serif`;
       try {
         ctx.letterSpacing = '3px';
@@ -2488,14 +2884,28 @@ class Game {
       } catch (e) {
         /* opcional */
       }
-      const bwid = Math.min(420, W - 48);
+      const info = (STORY.bossPhases || [])[b.phase - 1];
+      const exposed = b.state === 'stagger' || b.coreExposed;
+      ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
+      ctx.fillStyle = exposed ? '#9ff5e0' : 'rgba(255,238,214,0.82)';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8,10,12,0.65)';
+      const sub = exposed
+        ? `¡NÚCLEO EXPUESTO! ${Math.max(0, Math.ceil(b.timer))}s`
+        : info
+          ? `Fase ${b.phase} · ${info.name} · Coraza de musgo`
+          : '';
+      ctx.strokeText(sub, cx, bossNameY + 15);
+      ctx.fillText(sub, cx, bossNameY + 15);
+
+      const bwid = Math.min(430, W - 52);
       const bxx = cx - bwid / 2;
-      const byy = bossNameY + 8;
+      const byy = bossNameY + 25;
       roundRect(ctx, bxx - 2, byy - 2, bwid + 4, 14, 7);
       ctx.fillStyle = 'rgba(8,10,12,0.66)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,230,210,0.3)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = exposed ? 'rgba(150,245,220,0.75)' : 'rgba(255,230,210,0.32)';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
       const f = clamp(b.hp / b.maxHp, 0, 1);
       if (f > 0) {
@@ -2503,83 +2913,100 @@ class Game {
         roundRect(ctx, bxx, byy, bwid, 10, 5);
         ctx.clip();
         const g = ctx.createLinearGradient(bxx, 0, bxx + bwid, 0);
-        g.addColorStop(0, '#ff9a6e');
-        g.addColorStop(0.5, '#e0483e');
-        g.addColorStop(1, '#8f1f28');
+        if (exposed) {
+          g.addColorStop(0, '#b8f6e2');
+          g.addColorStop(0.5, '#ffd98a');
+          g.addColorStop(1, '#e08a52');
+        } else {
+          g.addColorStop(0, '#ff9a6e');
+          g.addColorStop(0.5, '#e0483e');
+          g.addColorStop(1, '#8f1f28');
+        }
         ctx.fillStyle = g;
         ctx.fillRect(bxx, byy, bwid * f, 10);
         ctx.restore();
       }
-      // marcas de fase
       ctx.strokeStyle = 'rgba(8,10,12,0.6)';
       ctx.lineWidth = 2;
-      for (const thr of [56 / 170, 112 / 170]) {
-        const mx = bxx + bwid * thr;
+      for (const thr of [0.33, 0.66]) {
+        const mx2 = bxx + bwid * thr;
         ctx.beginPath();
-        ctx.moveTo(mx, byy);
-        ctx.lineTo(mx, byy + 10);
+        ctx.moveTo(mx2, byy);
+        ctx.lineTo(mx2, byy + 10);
         ctx.stroke();
       }
+      // pips de braseros + semilla en mano
+      const pips = b.braziers || [];
+      const by2 = byy + 23;
+      const startX = portrait ? cx - 104 : cx - 142;
+      ctx.font = '11px "Trebuchet MS", "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      for (let i = 0; i < pips.length; i++) {
+        const px2 = startX + i * 23;
+        ctx.beginPath();
+        ctx.arc(px2, by2, 6.2, 0, TAU);
+        ctx.fillStyle = pips[i].lit ? '#ffd27a' : 'rgba(46,54,54,0.92)';
+        ctx.fill();
+        ctx.strokeStyle = pips[i].lit ? 'rgba(255,248,220,0.95)' : 'rgba(180,196,190,0.5)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        if (pips[i].lit) {
+          ctx.beginPath();
+          ctx.arc(px2, by2, 2.4, 0, TAU);
+          ctx.fillStyle = '#fff7dc';
+          ctx.fill();
+        }
+      }
+      if (this.player && this.player.carryingSeed) {
+        const sx2 = startX + 3 * 23 + 16;
+        ctx.save();
+        ctx.translate(sx2, by2);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4.4, 6.6, 0.2, 0, TAU);
+        ctx.fillStyle = '#ffe9a8';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#ffe9a8';
+        ctx.fillText(portrait ? 'Semilla' : 'Semilla en mano', sx2 + 11, by2 + 4);
+      } else {
+        ctx.fillStyle = 'rgba(255,246,225,0.62)';
+        ctx.fillText(`Braseros ${pips.filter((z) => z.lit).length}/3`, startX + 3 * 23 + 4, by2 + 4);
+      }
+      ctx.textAlign = 'center';
     }
 
-    // --- Minimapa
-    const mw = portrait ? 112 : 152;
-    const mh = portrait ? 80 : 108;
-    const mx = W - mw - (portrait ? 16 : 24);
-    const my = portrait ? 14 : 18;
+    // --- Minimapa (todos los objetivos del mundo)
+    const mw = portrait ? 142 : 216;
+    const mh = Math.round((mw * this.world.height) / this.world.width);
+    const mx = W - mw - (portrait ? 14 : 22);
+    const my = portrait ? 12 : 16;
     ctx.save();
     roundRect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 10);
-    ctx.fillStyle = 'rgba(8,14,16,0.55)';
+    ctx.fillStyle = 'rgba(8,14,16,0.6)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,220,0.3)';
+    ctx.strokeStyle = 'rgba(255,240,220,0.35)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
     roundRect(ctx, mx, my, mw, mh, 7);
     ctx.clip();
-    ctx.drawImage(this.world.miniBase, mx, my);
-    for (const s of this.world.shards) {
-      if (s.collected) continue;
-      const [px, py] = this.world.toMini(s.x, s.y);
-      ctx.fillStyle = `rgba(255,232,160,${0.6 + 0.4 * Math.sin(this.time * 4 + s.id)})`;
-      ctx.beginPath();
-      ctx.arc(mx + px, my + py, 1.8, 0, TAU);
-      ctx.fill();
-    }
-    for (const a of this.world.altars) {
-      const [px, py] = this.world.toMini(a.x, a.y);
-      ctx.fillStyle = a.lit ? 'rgba(130,240,208,0.95)' : 'rgba(160,166,166,0.7)';
-      ctx.beginPath();
-      ctx.arc(mx + px, my + py, 2.4, 0, TAU);
-      ctx.fill();
-    }
-    if (this.boss && this.boss.alive && !this.bossDefeated) {
-      const [px, py] = this.world.toMini(this.boss.x, this.boss.y);
-      ctx.fillStyle = `rgba(255,110,90,${0.65 + 0.35 * Math.sin(this.time * 5)})`;
-      ctx.beginPath();
-      ctx.arc(mx + px, my + py, 2.8, 0, TAU);
-      ctx.fill();
-    }
-    {
-      const [px, py] = this.world.toMini(p.x, p.y);
-      ctx.fillStyle = '#fff6e2';
-      ctx.beginPath();
-      ctx.arc(mx + px, my + py, 2.8, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,120,100,0.9)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(mx + px, my + py, 5, 0, TAU);
-      ctx.stroke();
-    }
+    ctx.drawImage(this.world.miniBase, mx, my, mw, mh);
+    this._drawMapMarkers(ctx, mx, my, mw, mh, false, this.time);
     ctx.restore();
-    const bio = this.world.regionAt(p.x, p.y);
-    ctx.textAlign = 'right';
-    ctx.font = `italic ${portrait ? 11 : 12}px Georgia, "Times New Roman", serif`;
-    ctx.fillStyle = 'rgba(255,246,225,0.75)';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(8,12,14,0.6)';
-    ctx.strokeText(bio.name, mx + mw, my + mh + 20);
-    ctx.fillText(bio.name, mx + mw, my + mh + 20);
+    this.minimapRect = { x: mx - 6, y: my - 6, w: mw + 12, h: mh + 12 };
+    if (!portrait) {
+      const bio = this.world.regionAt(p.x, p.y);
+      ctx.textAlign = 'right';
+      ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
+      ctx.fillStyle = 'rgba(255,246,225,0.78)';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8,12,14,0.6)';
+      const mapCaption = bio.name + ' · Tab mapa';
+      ctx.strokeText(mapCaption, mx + mw, my + mh + 20);
+      ctx.fillText(mapCaption, mx + mw, my + mh + 20);
+    }
 
     // --- Banner de región
     if (this.banner && this.banner.t >= 0) {
@@ -2691,7 +3118,7 @@ class Game {
       ctx.font = '11px "Trebuchet MS", "Segoe UI", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(255,246,225,0.48)';
-      ctx.fillText('WASD mover · Espacio atacar · Shift esquivar · E interactuar', 22, H - 18);
+      ctx.fillText('WASD mover · Espacio atacar · Shift esquivar · E interactuar · Tab mapa · C códice', 22, H - 18);
     }
     ctx.font = '600 10px "Trebuchet MS", "Segoe UI", sans-serif';
     try {

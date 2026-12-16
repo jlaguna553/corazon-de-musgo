@@ -1124,7 +1124,7 @@ export class Renderer3D {
     this.scene.add(this.slashMesh);
   }
 
-  // ------------------------------------------------------------------ Nara
+  // ------------------------------------------------------------------ Emma
   _buildPlayer() {
     const root = new THREE.Group();
     const tilt = new THREE.Group();
@@ -1734,7 +1734,7 @@ export class Renderer3D {
       this.gateGlow.material.opacity = 0.22 + 0.12 * Math.sin(t * 2.6);
     }
 
-    // --- jugador (Nara) con rotación real
+    // --- jugador (Emma) con rotación real
     if (player) {
       const pv = this.playerVis;
       const moving = player.moving || (Math.hypot(player.dashVx || 0, player.dashVy || 0) > 0 && player.dashTime > 0);
@@ -1901,7 +1901,7 @@ export class Renderer3D {
     if (bossShow) {
       bv.root.visible = true;
       let targetYaw = player ? Math.atan2(player.x - boss.x, player.y - boss.y) : 0;
-      // El cuerpo sigue a Nara, pero limitamos el giro para que los ojos rojos
+      // El cuerpo sigue a Emma, pero limitamos el giro para que los ojos rojos
       // sigan siendo legibles desde la cámara cenital.
       if (targetYaw > 0.8) targetYaw = 0.8;
       else if (targetYaw < -0.8) targetYaw = -0.8;

@@ -20,7 +20,7 @@ export const BIOMES = [
     id: 0,
     key: 'meadow',
     name: 'Pradera de Valdeluz',
-    sub: 'Donde despierta la Capa Roja',
+    sub: 'El Jardín que Recuerda',
     cx: 0.32,
     cy: 0.68,
     base: [[84, 138, 66], [98, 154, 72], [72, 120, 58]],
@@ -32,7 +32,7 @@ export const BIOMES = [
     id: 1,
     key: 'purple',
     name: 'Brezal Violeta',
-    sub: 'Campanas de lavanda bajo la niebla',
+    sub: 'El Campanario Dormido',
     cx: 0.2,
     cy: 0.26,
     base: [[70, 62, 108], [86, 72, 126], [56, 58, 92]],
@@ -44,7 +44,7 @@ export const BIOMES = [
     id: 2,
     key: 'golden',
     name: 'Pastizal Dorado',
-    sub: 'El trigo recuerda el verano',
+    sub: 'El Trigo que Mira al Sol',
     cx: 0.71,
     cy: 0.23,
     base: [[166, 130, 62], [184, 144, 72], [140, 110, 56]],
@@ -56,7 +56,7 @@ export const BIOMES = [
     id: 3,
     key: 'dark',
     name: 'Bosque Nocturno',
-    sub: 'Donde duerme el Guardián',
+    sub: 'La Noche que Cuida',
     cx: 0.74,
     cy: 0.72,
     base: [[24, 44, 50], [30, 54, 56], [18, 32, 42]],
@@ -593,6 +593,92 @@ function altarSprite(lit) {
   });
 }
 
+function lanternSprite(lit) {
+  return mk(76, 128, (ctx) => {
+    const cx = 38;
+    ctx.fillStyle = 'rgba(6,10,10,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(cx, 122, 22, 6, 0, 0, TAU);
+    ctx.fill();
+    if (lit) {
+      blob(ctx, cx + 22, 58, 52, [255, 208, 120], 0.55);
+      blob(ctx, cx + 22, 60, 24, [255, 240, 190], 0.55);
+    }
+    const g = ctx.createLinearGradient(30, 40, 46, 120);
+    g.addColorStop(0, '#8b6f4e');
+    g.addColorStop(0.5, '#6d563d');
+    g.addColorStop(1, '#4a3a2c');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + 2, 120);
+    ctx.quadraticCurveTo(cx + 4, 76, cx + 10, 50);
+    ctx.quadraticCurveTo(cx + 12, 36, cx + 22, 30);
+    ctx.stroke();
+    // brazo del farol
+    ctx.strokeStyle = '#3a2e26';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + 22, 30);
+    ctx.lineTo(cx + 22, 40);
+    ctx.stroke();
+    // tejadillo
+    ctx.fillStyle = '#3c3530';
+    ctx.beginPath();
+    ctx.moveTo(cx + 11, 40);
+    ctx.lineTo(cx + 33, 40);
+    ctx.lineTo(cx + 28, 47);
+    ctx.lineTo(cx + 16, 47);
+    ctx.closePath();
+    ctx.fill();
+    // cristal
+    ctx.fillStyle = lit ? '#ffd98a' : '#3b4448';
+    ctx.beginPath();
+    ctx.moveTo(cx + 15, 47);
+    ctx.lineTo(cx + 29, 47);
+    ctx.lineTo(cx + 27, 78);
+    ctx.lineTo(cx + 17, 78);
+    ctx.closePath();
+    ctx.fill();
+    if (lit) {
+      ctx.fillStyle = 'rgba(255,247,214,0.95)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 22, 62, 4.6, 10, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,150,0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx + 22, 62, 13, 0, TAU);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(180,205,215,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 19, 58, 2.5, 7, -0.2, 0, TAU);
+      ctx.fill();
+    }
+    // base
+    ctx.fillStyle = '#4a3f35';
+    ctx.beginPath();
+    ctx.moveTo(cx + 14, 78);
+    ctx.lineTo(cx + 30, 78);
+    ctx.lineTo(cx + 26, 86);
+    ctx.lineTo(cx + 18, 86);
+    ctx.closePath();
+    ctx.fill();
+    // runa del poste
+    ctx.strokeStyle = lit ? 'rgba(255,220,150,0.9)' : 'rgba(150,170,170,0.4)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + 1, 96);
+    ctx.lineTo(cx + 7, 96);
+    ctx.lineTo(cx + 4, 104);
+    ctx.closePath();
+    ctx.stroke();
+    blob(ctx, cx - 2, 118, 12, [72, 106, 70], 0.5);
+  });
+}
+
 function monolithSprite() {
   return mk(78, 112, (ctx) => {
     ctx.fillStyle = 'rgba(6,10,10,0.3)';
@@ -697,27 +783,42 @@ function standingStoneSprite(kind, seed) {
 export class World {
   constructor(seed = 20261215) {
     this.seed = seed;
-    this.width = 2880;
-    this.height = 2048;
+    // La tela de Valdeluz crece un 37,5% en cada eje (casi el doble de superficie)
+    this.scale = 1.375;
+    this.width = 3960;
+    this.height = 2816;
     this.cols = this.width / 32;
     this.rows = this.height / 32;
+    const K = this.scale;
+    const q = (x, y, extra = {}) => ({ x: Math.round(x * K), y: Math.round(y * K), ...extra });
 
-    this.shrine = { x: 778, y: 1147, r: 36 };
-    this.spawn = { x: 778, y: 1232 };
-    this.arena = { x: 2336, y: 1756, r: 226 };
-    this.gate = { x: 2196, y: 1580, r: 34 };
-    this.pond = { x: 1010, y: 1425, r: 72 };
+    this.shrine = q(778, 1147, { r: 36 });
+    this.spawn = q(778, 1232);
+    this.arena = q(2336, 1756, { r: 276 });
+    this.gate = q(2196, 1580, { r: 36 });
+    this.pond = q(1010, 1425, { r: 82 });
 
     this.altars = [
-      { id: 1, name: 'Altar de la Pradera', x: 1010, y: 1290, region: 0, lit: false },
-      { id: 2, name: 'Altar del Brezal', x: 610, y: 650, region: 1, lit: false },
-      { id: 3, name: 'Altar del Pastizal', x: 1940, y: 610, region: 2, lit: false },
+      { id: 1, name: 'Altar de la Pradera', ...q(1010, 1290), region: 0, lit: false },
+      { id: 2, name: 'Altar del Brezal', ...q(610, 650), region: 1, lit: false },
+      { id: 3, name: 'Altar del Pastizal', ...q(1940, 610), region: 2, lit: false },
     ];
     this.tablets = [
-      { id: 1, x: 925, y: 1196, region: 0, read: false },
-      { id: 2, x: 660, y: 472, region: 1, read: false },
-      { id: 3, x: 2115, y: 588, region: 2, read: false },
-      { id: 4, x: 1960, y: 1502, region: 3, read: false },
+      { id: 1, ...q(925, 1196), region: 0, read: false },
+      { id: 2, ...q(660, 472), region: 1, read: false },
+      { id: 3, ...q(2115, 588), region: 2, read: false },
+      { id: 4, ...q(1960, 1502), region: 3, read: false },
+    ];
+    // Dos Faroles de Aurora por región: objetivos nuevos que devuelven luz y color
+    this.lanterns = [
+      { id: 1, ...q(865, 1300), region: 0, lit: false },
+      { id: 2, ...q(1210, 1050), region: 0, lit: false },
+      { id: 3, ...q(470, 720), region: 1, lit: false },
+      { id: 4, ...q(850, 560), region: 1, lit: false },
+      { id: 5, ...q(1740, 760), region: 2, lit: false },
+      { id: 6, ...q(2200, 470), region: 2, lit: false },
+      { id: 7, ...q(1800, 1360), region: 3, lit: false },
+      { id: 8, ...q(2070, 1520), region: 3, lit: false },
     ];
 
     this.barrierLocked = true;
@@ -741,13 +842,14 @@ export class World {
 
   // ---------------- Biomas ----------------
   weightsAt(x, y) {
-    const wx = (fbm(x * 0.0022, y * 0.0022, this.seed + 11, 2) - 0.5) * 260;
-    const wy = (fbm(x * 0.0022 + 37, y * 0.0022 - 11, this.seed + 23, 2) - 0.5) * 260;
+    const wx = (fbm(x * 0.0016, y * 0.0016, this.seed + 11, 2) - 0.5) * 360;
+    const wy = (fbm(x * 0.0016 + 37, y * 0.0016 - 11, this.seed + 23, 2) - 0.5) * 360;
     const px = x + wx;
     const py = y + wy;
     const w = [0, 0, 0, 0];
     let sum = 0;
-    const sigma2 = 2 * 520 * 520;
+    const sg = 520 * this.scale;
+    const sigma2 = 2 * sg * sg;
     for (let i = 0; i < 4; i++) {
       const b = BIOMES[i];
       const dx = px - b.cx * this.width;
@@ -795,18 +897,20 @@ export class World {
   }
 
   _buildPaths() {
-    const S = this.shrine;
-    const C = { x: 1350, y: 1040 };
-    const P = { x: 560, y: 540 };
-    const G = { x: 2020, y: 500 };
-    const D = { x: 2070, y: 1430 };
+    const K = this.scale;
+    const q = (x, y) => ({ x: x * K, y: y * K });
+    const S = q(778, 1211);
+    const C = q(1350, 1040);
+    const P = q(560, 540);
+    const G = q(2020, 500);
+    const D = q(2070, 1430);
     const A = { x: this.arena.x, y: this.arena.y };
     const legsRaw = [
-      [{ x: S.x, y: S.y + 64 }, { x: 1060, y: 1124 }, C],
-      [C, { x: 1180, y: 800 }, { x: 880, y: 662 }, { x: P.x + 30, y: P.y + 44 }, P],
-      [C, { x: 1640, y: 770 }, { x: 1850, y: 560 }, G],
-      [C, { x: 1700, y: 1130 }, { x: 1930, y: 1320 }, D],
-      [D, { x: 2140, y: 1520 }, { x: this.gate.x - 44, y: this.gate.y - 26 }, this.gate, { x: A.x - 80, y: A.y - 80 }, A],
+      [S, q(1060, 1124), C],
+      [C, q(1180, 800), q(880, 662), q(590, 584), P],
+      [C, q(1640, 770), q(1850, 560), G],
+      [C, q(1700, 1130), q(1930, 1320), D],
+      [D, q(2140, 1520), { x: this.gate.x - 44 * K, y: this.gate.y - 26 * K }, this.gate, { x: A.x - 80 * K, y: A.y - 80 * K }, A],
     ];
     const legs = legsRaw.map((pts) => this._smoothPath(pts, 16));
     return { legs, waypoints: legsRaw };
@@ -884,6 +988,8 @@ export class World {
     S.monolith = monolithSprite();
     S.gateStone = standingStoneSprite('gateStone', this.seed + 8);
     S.arenaStone = standingStoneSprite('arenaStone', this.seed + 9);
+    S.lanternOff = lanternSprite(false);
+    S.lanternOn = lanternSprite(true);
     return S;
   }
 
@@ -904,6 +1010,10 @@ export class World {
       add('tablet', 'monolith', t.x, t.y + 8, 1, false, t);
       this.colliders.push({ x: t.x, y: t.y, r: 13, type: 'tablet' });
     }
+    for (const l of this.lanterns) {
+      add('lantern', 'lanternOff', l.x, l.y + 6, 1, false, l);
+      this.colliders.push({ x: l.x, y: l.y, r: 11, type: 'lantern' });
+    }
 
     // Piedras de la barrera
     const dx = this.arena.x - this.gate.x;
@@ -912,10 +1022,10 @@ export class World {
     const px = -dy / dl;
     const py = dx / dl;
     for (const s of [-1, 1]) {
-      const gx = this.gate.x + px * 46 * s;
-      const gy = this.gate.y + py * 46 * s;
+      const gx = this.gate.x + px * 56 * s;
+      const gy = this.gate.y + py * 56 * s;
       add('stone', 'gateStone', gx, gy + 8, 1, s > 0);
-      this.colliders.push({ x: gx, y: gy, r: 14, type: 'stone' });
+      this.colliders.push({ x: gx, y: gy, r: 15, type: 'stone' });
     }
 
     // Círculo de piedras del claro del jefe
@@ -924,17 +1034,17 @@ export class World {
     for (let i = 0; i < n; i++) {
       const ang = (i / n) * TAU;
       if (Math.abs(angleDiff(ang, angToGate)) < 0.5) continue;
-      const sx = this.arena.x + Math.cos(ang) * 246;
-      const sy = this.arena.y + Math.sin(ang) * 246;
+      const sx = this.arena.x + Math.cos(ang) * (this.arena.r + 28);
+      const sy = this.arena.y + Math.sin(ang) * (this.arena.r + 28);
       add('stone', 'arenaStone', sx, sy + 8, 0.88 + hash2(i, 3, this.seed) * 0.26, i % 2 === 0);
-      this.colliders.push({ x: sx, y: sy, r: 15, type: 'stone' });
+      this.colliders.push({ x: sx, y: sy, r: 16, type: 'stone' });
     }
   }
 
   _onPondEllipse(x, y, pad = 0) {
     const P = this.pond;
-    const rx = 98 + pad;
-    const ry = 76 + pad;
+    const rx = this.pond.r + 26 + pad;
+    const ry = this.pond.r + 4 + pad;
     return ((x - P.x) / rx) ** 2 + ((y - P.y) / ry) ** 2 < 1;
   }
 
@@ -947,7 +1057,8 @@ export class World {
     if (dist2(x, y, S.x, S.y + 54) < (128 + pad) ** 2) return true;
     for (const a of this.altars) if (dist2(x, y, a.x, a.y) < (82 + pad) ** 2) return true;
     for (const t of this.tablets) if (dist2(x, y, t.x, t.y) < (58 + pad) ** 2) return true;
-    if (dist2(x, y, P.x, P.y) < (114 + pad) ** 2) return true;
+    for (const l of this.lanterns) if (dist2(x, y, l.x, l.y) < (46 + pad) ** 2) return true;
+    if (dist2(x, y, P.x, P.y) < (122 + pad) ** 2) return true;
     if (dist2(x, y, A.x, A.y) < (A.r + 36 + pad) ** 2) return true;
     if (dist2(x, y, G.x, G.y) < (96 + pad) ** 2) return true;
     if (dist2(x, y, this.spawn.x, this.spawn.y) < (104 + pad) ** 2) return true;
@@ -972,7 +1083,7 @@ export class World {
     // Árboles
     let placed = 0;
     let tries = 0;
-    while (placed < 185 && tries < 4000) {
+    while (placed < 340 && tries < 7500) {
       tries++;
       const x = 60 + rng() * (W - 120);
       const y = 90 + rng() * (H - 130);
@@ -995,7 +1106,7 @@ export class World {
     // Rocas
     placed = 0;
     tries = 0;
-    while (placed < 100 && tries < 2200) {
+    while (placed < 185 && tries < 4200) {
       tries++;
       const x = 70 + rng() * (W - 140);
       const y = 90 + rng() * (H - 130);
@@ -1013,7 +1124,7 @@ export class World {
     // Arbustos decorativos
     let bplaced = 0;
     tries = 0;
-    while (bplaced < 170 && tries < 1600) {
+    while (bplaced < 320 && tries < 3000) {
       tries++;
       const x = 70 + rng() * (W - 140);
       const y = 100 + rng() * (H - 140);
@@ -1030,7 +1141,7 @@ export class World {
     // Hongos decorativos
     let splaced = 0;
     tries = 0;
-    while (splaced < 120 && tries < 1200) {
+    while (splaced < 225 && tries < 2400) {
       tries++;
       const x = 70 + rng() * (W - 140);
       const y = 100 + rng() * (H - 140);
@@ -1061,11 +1172,11 @@ export class World {
       const cy = b.cy * H;
       let placed = 0;
       let tries = 0;
-      while (placed < 4 && tries < 5000) {
+      while (placed < 4 && tries < 7000) {
         tries++;
-        const strict = tries < 2500;
+        const strict = tries < 3500;
         const a = rng() * TAU;
-        const rr = strict ? 70 + Math.sqrt(rng()) * 300 : 40 + rng() * 420;
+        const rr = strict ? 105 + Math.sqrt(rng()) * 440 : 60 + rng() * 600;
         const x = cx + Math.cos(a) * rr;
         const y = cy + Math.sin(a) * rr;
         if (x < 90 || y < 90 || x > W - 90 || y > H - 90) continue;
@@ -1075,10 +1186,11 @@ export class World {
           if (dist(x, y, this.gate.x, this.gate.y) < 90) continue;
         }
         if (this.isBlocked(x, y, 24)) continue;
-        if (this.shards.some((s) => dist(s.x, s.y, x, y) < 140)) continue;
+        if (this.shards.some((s) => dist(s.x, s.y, x, y) < 170)) continue;
         if (dist(x, y, this.shrine.x, this.shrine.y + 20) < 150) continue;
-        if (this.altars.some((al) => dist(al.x, al.y, x, y) < 90)) continue;
-        if (this.tablets.some((t) => dist(t.x, t.y, x, y) < 70)) continue;
+        if (this.altars.some((al) => dist(al.x, al.y, x, y) < 100)) continue;
+        if (this.tablets.some((t) => dist(t.x, t.y, x, y) < 80)) continue;
+        if (this.lanterns.some((l) => dist(l.x, l.y, x, y) < 70)) continue;
         this.shards.push({ id, x, y, region, phrase: STORY.shardPhrases[id] || '', collected: false });
         id++;
         placed++;
@@ -1110,7 +1222,7 @@ export class World {
       while (tries < 3000) {
         tries++;
         const a = rng() * TAU;
-        const rr = rMin + Math.sqrt(rng()) * (rMax - rMin);
+        const rr = (rMin + Math.sqrt(rng()) * (rMax - rMin)) * this.scale;
         const x = cx + Math.cos(a) * rr;
         const y = cy + Math.sin(a) * rr;
         if (x < 100 || y < 100 || x > W - 100 || y > H - 100) continue;
@@ -1123,17 +1235,18 @@ export class World {
         if (dist(x, y, this.shrine.x, this.shrine.y) < 260) continue;
         if (dist(x, y, this.spawn.x, this.spawn.y) < 220) continue;
         if (this.spawns.some((s) => dist(s.x, s.y, x, y) < minSep)) continue;
-        if (this.altars.some((al) => dist(al.x, al.y, x, y) < 80)) continue;
-        if (this.tablets.some((t) => dist(t.x, t.y, x, y) < 70)) continue;
+        if (this.altars.some((al) => dist(al.x, al.y, x, y) < 90)) continue;
+        if (this.tablets.some((t) => dist(t.x, t.y, x, y) < 80)) continue;
+        if (this.lanterns.some((l) => dist(l.x, l.y, x, y) < 70)) continue;
         this.spawns.push({ x, y, type, region });
         return true;
       }
       return false;
     };
     for (let region = 0; region < 4; region++) {
-      const nc = region === 3 ? 6 : 4;
-      for (let i = 0; i < nc; i++) tryPlace(region, 'crawler', 110, 420, 80);
-      for (let i = 0; i < 2; i++) tryPlace(region, 'spitter', 120, 400, 120);
+      const nc = region === 3 ? 9 : 6;
+      for (let i = 0; i < nc; i++) tryPlace(region, 'crawler', 110, 430, 84);
+      for (let i = 0; i < 3; i++) tryPlace(region, 'spitter', 120, 410, 120);
     }
   }
 
@@ -1468,13 +1581,13 @@ export class World {
     ctx.lineWidth = 3;
     ctx.setLineDash([14, 12]);
     ctx.beginPath();
-    ctx.arc(0, 0, 180, 0, TAU);
+    ctx.arc(0, 0, A.r * 0.66, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(118,222,192,0.16)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, 120, 0, TAU);
+    ctx.arc(0, 0, A.r * 0.44, 0, TAU);
     ctx.stroke();
     // espirales
     ctx.strokeStyle = 'rgba(150,170,150,0.16)';
@@ -1497,17 +1610,17 @@ export class World {
       blob(ctx, Math.cos(a) * rr, Math.sin(a) * rr, 8 + rng() * 22, rng() < 0.5 ? [52, 94, 78] : [30, 44, 44], 0.28);
     }
     // flores teal en el borde
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 34; i++) {
       const a = rng() * TAU;
-      const rr = 190 + rng() * 22;
+      const rr = A.r * 0.84 + rng() * 24;
       blob(ctx, Math.cos(a) * rr, Math.sin(a) * rr, 5, [120, 224, 198], 0.55);
     }
     ctx.restore();
   }
 
   _renderMinimap() {
-    const mw = 152;
-    const mh = 108;
+    const mw = 640;
+    const mh = Math.round((640 * this.height) / this.width);
     const c = makeCanvas(mw, mh);
     const ctx = c.getContext('2d');
     const sx = mw / this.width;
@@ -1566,6 +1679,7 @@ export class World {
   drawProp(ctx, p, time) {
     let imgKey = p.sprite;
     if (p.type === 'altar') imgKey = p.item && p.item.lit ? 'altarOn' : 'altarOff';
+    if (p.type === 'lantern') imgKey = p.item && p.item.lit ? 'lanternOn' : 'lanternOff';
     const img = this.sprites[imgKey];
     if (!img) return;
     const s = p.scale || 1;

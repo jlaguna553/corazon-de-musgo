@@ -1,57 +1,59 @@
 export const STORY = {
   title: 'CORAZÓN DE MUSGO',
   subtitle: 'Crónicas de la Capa Roja',
-  tagline: 'Un cuento de luz enterrada, niebla y una capa que no se rinde.',
-  worldIntroTitle: 'La hora sin aurora',
-  introTitle: 'La hora sin aurora',
+  tagline: 'Un cuento pintado a mano, donde una capa roja se niega a que lo borren.',
+  worldIntroTitle: 'El Jardín Pintado',
+  introTitle: 'El Jardín Pintado',
   intro: [
-    'Hubo un tiempo en que el Árbol de Aurora ardía sobre Valdeluz sin consumirse, y cada amanecer nacía de sus ramas. Dieciséis pétalos de luz caían cada día: uno por cada hora clara. Nadie sabía si el Árbol era un dios, una semilla o una promesa; solo que, mientras su copa brillara, la niebla no podía entrar.',
-    'Después llegó el Silencio. No fue una guerra ni una peste: fue una ausencia. Las flores olvidaron su nombre, los caminos se llenaron de niebla y el Guardián de Musgo, el último jardinero de Valdeluz, quiso abrazar el Árbol con tanta fuerza que su corazón de musgo se apagó. Ahora sus ojos son brasas rojas, y la copa dorada es ceniza entre las nubes.',
-    'Tú eres Nara, la última portadora de la Capa Roja. La tejieron las Jardineras con hilo de aurora y sangre de amapola: no da calor, pero recuerda el camino. Reúne las dieciséis Esquirlas de Aurora, enciende los tres Altares para despertar los antiguos caminos y llega al claro del Guardián antes de que la noche sea definitiva.',
-    'Valdeluz aún respira. Escucha. En cada piedra, en cada flor de luz, alguien dejó una memoria esperando que alguien la sostenga.',
+    'Cuenta la leyenda que Valdeluz no era un reino, sino un cuento que se pintaba solo. En el centro de sus páginas crecía el Árbol de Aurora: de su copa caían dieciséis pétalos de luz al día, uno por cada hora, y cada pétalo era un poco de color para el mundo.',
+    'Una noche alguien dejó de pasar la página. Llegó entonces el Silencio, como una niebla que borra: primero se apagaron los nombres, después los caminos, y las flores quedaron en blanco. El Guardián de Musgo, el último jardinero del Árbol, quiso abrazar su tronco para que no se borrara. Lo abrazó tan fuerte que su corazón de musgo dejó de latir, y sus ojos se volvieron dos brasas rojas.',
+    'Tú eres Emma, la última portadora de la Capa Roja. Te la dejó la primera Jardinera: no abriga ni da calor, pero recuerda los colores y el camino de vuelta. Sobre tus hombros pesa un juramento pequeño y terco: no dejar que borren lo que aún brilla.',
+    'Recorre las cuatro páginas de Valdeluz. Reúne las dieciséis Esquirlas de Aurora, enciende los tres Altares y los ocho Faroles, escucha lo que guardan los monolitos y llega al claro del Guardián antes de la Hora sin Aurora. Su corazón aún late: solo hay que enseñarle a bailar otra vez.',
   ],
-  introHint: 'WASD / flechas para moverte · Espacio o clic para atacar · Shift para esquivar · E para interactuar',
+  introHint: 'WASD / flechas para moverte · Espacio o clic para atacar · Shift para esquivar · E para interactuar · Tab para el mapa',
   controls: [
     ['WASD / Flechas', 'Moverse (con inercia suave)'],
-    ['Ratón', 'Apuntar: Nara gira hacia el cursor con asistencia cercana'],
+    ['Ratón', 'Apuntar: Emma gira hacia el cursor con asistencia cercana'],
     ['Espacio / J / Clic', 'Atacar en arco (mantén para encadenar; el tercer golpe es un tajo amplio)'],
     ['Shift / K', 'Esquivar: invulnerable un instante y atraviesa los golpes'],
-    ['E / Enter', 'Interactuar: santuario, altares, monolitos, barrera'],
-    ['Esc / P', 'Pausa · M Silenciar · Códice de Valdeluz'],
+    ['E / Enter', 'Interactuar: santuario, altares, monolitos, faroles, braseros, barrera'],
+    ['Tab', 'Mapa de Valdeluz (todos los objetivos y regiones)'],
+    ['C', 'Códice de Valdeluz (lore recuperado)'],
+    ['Esc / P', 'Pausa · M Silenciar'],
   ],
   regions: {
-    0: { name: 'Pradera de Valdeluz', sub: 'Donde despierta la Capa Roja' },
-    1: { name: 'Brezal Violeta', sub: 'Campanas de lavanda bajo la niebla' },
-    2: { name: 'Pastizal Dorado', sub: 'El trigo recuerda el verano' },
-    3: { name: 'Bosque Nocturno', sub: 'Donde duerme el Guardián' },
+    0: { name: 'Pradera de Valdeluz', sub: 'El Jardín que Recuerda' },
+    1: { name: 'Brezal Violeta', sub: 'El Campanario Dormido' },
+    2: { name: 'Pastizal Dorado', sub: 'El Trigo que Mira al Sol' },
+    3: { name: 'Bosque Nocturno', sub: 'La Noche que Cuida' },
   },
   regionWhispers: {
-    0: 'Eco de Valdeluz: aquí nació la primera Jardinera; el río aún lleva su nombre.',
-    1: 'Eco de Valdeluz: las campanas de lavanda tañen por los Custodios que no volvieron.',
-    2: 'Eco de Valdeluz: el trigo dorado creció sobre el antiguo camino que llevaba al Árbol.',
-    3: 'Eco de Valdeluz: el Guardián sigue contando las flores que ya no puede cuidar.',
+    0: 'Eco de Valdeluz: aquí se pintó la primera flor; el jardín todavía recuerda su nombre.',
+    1: 'Eco de Valdeluz: las campanas del brezal tañen por los Custodios que no volvieron de la página.',
+    2: 'Eco de Valdeluz: el trigo dorado creció sobre el camino que subía al Árbol de Aurora.',
+    3: 'Eco de Valdeluz: la noche no esconde monstruos; cuida el sueño del último jardinero.',
   },
   tablets: {
     1: {
       title: 'Monolito de la Pradera · I',
-      text: 'Los Custodios plantaron el Árbol de Aurora en el corazón de Valdeluz y le confiaron dieciséis pétalos: uno por cada hora de luz. No lo adoraban: lo escuchaban. — Crónica de los Jardineros, I',
+      text: 'Los Custodios pintaron Valdeluz como se pinta un libro para los que aún no saben leer: cada sendero era una línea, cada flor una palabra. En el centro plantaron el Árbol de Aurora y le confiaron dieciséis pétalos de luz. No lo adoraban: lo escuchaban. — Crónica de los Jardineros, I',
     },
     2: {
       title: 'Monolito del Brezal · II',
-      text: 'El Guardián de Musgo no nació monstruo. Fue el último jardinero: un gigante de piedra y musgo que aprendió el nombre de cada brote. Cuando el Silencio llegó, quiso sostener el Árbol con sus propios brazos para que no cayera. — Crónica de los Jardineros, II',
+      text: 'El Guardián de Musgo no nació monstruo: fue el último jardinero, un gigante de piedra y musgo que aprendió el nombre de cada brote. Cuando el Silencio llegó, abrazó el Árbol para que no se borrara. Su corazón de musgo se apagó de miedo, no de maldad. — Crónica de los Jardineros, II',
     },
     3: {
       title: 'Monolito del Pastizal · III',
-      text: 'La niebla no entra por las puertas: entra por las heridas. El corazón del Guardián se llenó de miedo antes que de brasas. Dicen que aún recuerda el peso de un pétalo dorado sobre su musgo. — Crónica de los Jardineros, III',
+      text: 'La niebla no entra por las puertas: entra por las heridas. En cada página del cuento los Custodios dejaron un Farol de Aurora para que el camino no olvidara su color. Si los ocho faroles vuelven a arder, Valdeluz recuerda cómo se llamaba. — Crónica de los Jardineros, III',
     },
     4: {
       title: 'Monolito del Bosque Nocturno · IV',
-      text: 'La Capa Roja perteneció a la primera Jardinera. Quien la viste no lleva una tela: lleva su juramento. Puede devolver la luz a un corazón de musgo… si no se rinde a la oscuridad antes de encender los tres Altares. — Crónica de los Jardineros, IV',
+      text: 'La Capa Roja perteneció a la primera Jardinera. Quien la viste no lleva una tela: lleva su juramento. En el claro del Guardián no basta con golpear: sus golpes hacen brotar Semillas de Aurora. Plántalas en los tres braseros de raíz y el corazón de musgo volverá a latir al descubierto. — Crónica de los Jardineros, IV',
     },
   },
   shardPhrases: [
     'Un pétalo de la hora azul.',
-    'Luz que se quedó entre las hojas.',
+    'Color que se quedó entre las hojas.',
     'El pulso lento de la pradera.',
     'Un recuerdo del primer mediodía.',
     'Rocío que nunca se secó.',
@@ -70,16 +72,22 @@ export const STORY = {
   bossIntro: {
     title: 'El Guardián de Musgo',
     pages: [
-      'La barrera de espinas se deshace. Al fondo del claro, una mole cubierta de musgo se despereza; dos ojos rojos se abren entre la lluvia, como brasas que recordaran ser estrellas.',
+      'La barrera de espinas se deshace como una página rasgada. Al fondo del claro, entre tres braseros apagados, una mole cubierta de musgo se despereza. Dos ojos rojos se abren en la lluvia, como brasas que recordaran ser estrellas.',
       '«…Luz… no… te… lleves…» La voz del Guardián es el crujido de un árbol viejo. No ruge como una bestia: suplica como un jardinero que ha perdido su jardín.',
-      'Sobre sus hombros aún florecen las flores que juraba proteger. En su pecho, un núcleo de aurora resiste entre las grietas. No vino a destruirte, Nara: vino a pedirte que le devuelvas el Árbol.',
-      'El Guardián alza los brazos. La tierra tiembla. Esquiva sus golpes, observa el brillo de su pecho y devuélvele la luz: el corazón de musgo todavía sabe latir.',
+      'Sobre su pecho, bajo una coraza de musgo y raíces, late un núcleo de aurora. Sus brazos son demasiado fuertes y demasiado torpes: cada vez que golpea la tierra, hace brotar Semillas de Aurora de las grietas.',
+      'Escucha bien, Emma: recoge una Semilla y plántala en un brasero de raíz. Cuando los tres ardan, la luz quemará su coraza y el corazón quedará expuesto. Entonces, y solo entonces, hiérele de verdad.',
+      'El Guardián alza los brazos. La tierra tiembla. La primera página de la Danza del Corazón está a punto de empezar.',
     ],
   },
   bossVictoryToast: 'El Guardián exhala. Entre sus grietas vuelve a crecer un brote dorado.',
+  bossPhases: [
+    { name: 'El Jardín que Escucha', hint: 'Sus golpes sueltan Semillas de Aurora. Plántalas en los tres braseros.' },
+    { name: 'La Danza de las Raíces', hint: 'Cuidado con su embestida y las espinas del suelo. ¡Sigue plantando semillas!' },
+    { name: 'El Corazón Desbocado', hint: 'Los bulbos también sueltan semillas. Enciende los braseros y ataca el núcleo.' },
+  ],
   ending: {
     title: 'AMANECE EN VALDELUZ',
-    text: 'Las dieciséis Esquirlas de Aurora flotan y regresan al corazón del Guardián. La Podredumbre se deshace en polvo de luciérnagas y el primer rayo de aurora cruza el bosque por primera vez en una eternidad. Nara baja la espada. El Guardián exhala una última vez y sonríe como una montaña vieja que, al fin, puede descansar. Sobre las nubes, el Árbol de Aurora enciende una hoja. Luego otra. Valdeluz respira.',
+    text: 'Las dieciséis Esquirlas de Aurora flotan y regresan al corazón del Guardián. La coraza de musgo se abre como una flor y la Podredumbre se deshace en polvo de luciérnagas. El primer rayo de aurora cruza el bosque por primera vez en una eternidad y el color vuelve a las páginas: la pradera, el brezal, el trigo y la noche respiran a la vez. Emma baja la espada. El Guardián exhala, sonríe como una montaña vieja que por fin puede descansar y le ofrece un brote dorado. Ella lo planta junto al santuario. El Árbol de Aurora enciende una hoja. Luego otra. Valdeluz sigue siendo un cuento, pero ya nadie se ha olvidado de pasar la página.',
     thanks: 'Gracias por jugar al prototipo. Fin de la demo — puedes seguir explorando si te quedan flores por ver.',
   },
   hints: {
@@ -90,7 +98,12 @@ export const STORY = {
     lowHp: 'La niebla te cubre… respira. Los altares y el santuario devuelven la vida.',
     barrier: 'La barrera de espinas solo se abre con las 16 Esquirlas de Aurora.',
     tablet: 'Los monolitos guardan la memoria de Valdeluz. Léelos cuando pases junto a ellos.',
-    codex: 'Pulsa C para abrir el Códice de Valdeluz y leer todo lo que has recuperado.',
+    codex: 'Pulsa C para abrir el Códice de Valdeluz y Tab para ver el mapa completo.',
+    lantern: 'Los Faroles de Aurora devuelven el color al camino. Enciéndelos al pasar.',
+    seed: 'Has recogido una Semilla de Aurora. Llévala a uno de los braseros de raíz del claro.',
+    brazier: 'Planta la Semilla de Aurora en el brasero con E.',
+    core: '¡La coraza se abrió! Ataca el núcleo brillante del pecho del Guardián.',
+    brazierWait: 'Los tres braseros arden. Cuando la luz se apague, el Guardián volverá a cubrirse de musgo.',
   },
   // ------------------------------------------------------------------ Códice
   codexCategories: ['Génesis', 'Personajes', 'Lugares', 'Juramentos'],
@@ -100,8 +113,16 @@ export const STORY = {
       text: 'Antes de que existieran los caminos, existía el Árbol. No daba fruto: daba horas. De su copa caían dieciséis pétalos de luz al día, y mientras la copa ardía, la niebla no podía cruzar los linderos de Valdeluz. Los Custodios no lo adoraban; se limitaban a escucharlo. Y a veces, dicen las crónicas, el Árbol contestaba.',
     },
     {
-      id: 'nara', cat: 'Personajes', title: 'Nara de la Capa Roja', unlock: 'start',
-      text: 'La última exploradora de Valdeluz. No desciende de reyes ni de Custodios: era una niña que se negó a abandonar su huerto cuando todos huían. La primera Jardinera le dejó la Capa Roja antes de desaparecer en la niebla. Nara no es fuerte porque no tiene miedo; lo es porque camina despacio cuando lo tiene.',
+      id: 'jardin', cat: 'Génesis', title: 'El Jardín Pintado', unlock: 'start',
+      text: 'Valdeluz no es un lugar: es un cuento que se pinta solo. Cada región es una página, cada flor una palabra y cada camino una línea que alguien trazó con cuidado. El Silencio no quema las páginas: las deja en blanco. Por eso la Capa Roja no lucha contra monstruos, sino contra el olvido.',
+    },
+    {
+      id: 'paginas', cat: 'Génesis', title: 'Las Cuatro Páginas', unlock: 'start',
+      text: 'La Pradera enseña a recordar; el Brezal, a escuchar; el Pastizal, a mirar hacia arriba; el Bosque Nocturno, a descansar sin miedo. Los Custodios dejaron una página para cada estación del alma, y en la última guardaron al jardinero que las cuidaba a todas.',
+    },
+    {
+      id: 'emma', cat: 'Personajes', title: 'Emma de la Capa Roja', unlock: 'start',
+      text: 'La última exploradora de Valdeluz. No desciende de reyes ni de Custodios: era una niña que se negó a abandonar su huerto cuando todos huían. La primera Jardinera le dejó la Capa Roja antes de desaparecer en la niebla. Emma no es fuerte porque no tiene miedo; lo es porque camina despacio cuando lo tiene.',
     },
     {
       id: 'capa', cat: 'Juramentos', title: 'La Capa Roja', unlock: 'start',
@@ -132,12 +153,16 @@ export const STORY = {
       text: 'Los ojos del Guardián no brillan por odio. Son dos brasas que intentó mantener encendidas para alumbrar al Árbol cuando su copa ya no daba luz. Cada vez que golpea, lo hace con la delicadeza terrible de quien aparta ramas sin conocer su propia fuerza.',
     },
     {
+      id: 'danza', cat: 'Personajes', title: 'La Danza del Corazón', unlock: 'boss',
+      text: 'En el claro del Guardián no se gana por fuerza. Sus golpes abren grietas en la tierra de las que brotan Semillas de Aurora; una Semilla plantada en un brasero de raíz enciende una luz que quema la coraza de musgo. Con los tres braseros ardiendo, el pecho del jardinero queda al descubierto. La pelea es una danza en tres tiempos: esquivar, sembrar, florecer.',
+    },
+    {
       id: 'pradera', cat: 'Lugares', title: 'Pradera de Valdeluz', unlock: 'tablet1',
-      text: 'El corazón del antiguo jardín. Aquí se alza el santuario circular donde las Jardineras cosían sus capas y el primer Altar donde se despertó la luz. La niebla llega tarde a esta pradera, como si todavía le avergonzara pisarla.',
+      text: 'El corazón del antiguo jardín: la primera página y el sitio donde las Jardineras cosían sus capas. Aquí se alza el santuario circular y el primer Altar. La niebla llega tarde a esta pradera, como si todavía le avergonzara pisarla.',
     },
     {
       id: 'brezal', cat: 'Lugares', title: 'Brezal Violeta', unlock: 'tablet2',
-      text: 'Tierra de campanas de lavanda y de las últimas abejas del mundo. Los Custodios plantaron aquí su segundo Altar para recordar que dormir también es un oficio sagrado. Si escuchas con atención, el brezal entona los nombres de los que no volvieron.',
+      text: 'Tierra de campanas de lavanda y de las últimas abejas del mundo. Los Custodios levantaron aquí su segundo Altar para recordar que dormir también es un oficio sagrado. Si escuchas con atención, el brezal entona los nombres de los que no volvieron.',
     },
     {
       id: 'pastizal', cat: 'Lugares', title: 'Pastizal Dorado', unlock: 'tablet3',
@@ -152,8 +177,16 @@ export const STORY = {
       text: 'Tres piedras, tres raíces del Árbol. Encenderlas restaura la vida y despierta los caminos antiguos. No son altares de sacrificio: son mesas de descanso. El peregrino deja en ellas su cansancio; a cambio, la aurora le presta fuerzas para seguir.',
     },
     {
+      id: 'faroles', cat: 'Juramentos', title: 'Los Ocho Faroles', unlock: 'lantern1',
+      text: 'Dos faroles por página, ocho en total. Los Custodios los encendían al caer la tarde para que el camino no olvidara su color. Cada Farol de Aurora encendido devuelve un poco de luz al cuerpo de Emma y un poco de memoria al mapa.',
+    },
+    {
+      id: 'bendicion', cat: 'Juramentos', title: 'La Bendición de los Ocho', unlock: 'lantern8',
+      text: 'Cuando los ocho Faroles de Aurora arden a la vez, Valdeluz recuerda cómo se llamaba. La Capa Roja se vuelve más resistente y las esquirlas brillan con más fuerza. No es magia: es la certeza de que alguien volvió a cuidar el camino.',
+    },
+    {
       id: 'juramento', cat: 'Juramentos', title: 'Juramento de la Capa Roja', unlock: 'tablet4',
-      text: 'No juro salvar el mundo, ni vencer al Guardián, ni devolver la aurora por la fuerza. Juro recordar el nombre de cada flor que pise, escuchar antes de atacar y volver por los que se quedaron en la niebla. Si caigo, que la Capa roja no se manche; si me alzo, que sea para que otro brille.',
+      text: 'No juro salvar el mundo, ni vencer al Guardián, ni devolver la aurora por la fuerza. Juro recordar el nombre de cada flor que pise, escuchar antes de atacar y volver por los que se quedaron en la niebla. Si caigo, que la Capa Roja no se manche; si me alzo, que sea para que otro brille.',
     },
     {
       id: 'corazon', cat: 'Juramentos', title: 'El corazón de musgo', unlock: 'boss',
@@ -167,16 +200,16 @@ export const STORY = {
   // ------------------------------------------------------------------ Galería de cine
   cinematics: [
     {
-      kind: 'intro', file: 'videos/intro_juego.mp4', title: 'La hora sin aurora',
-      sub: 'Introducción', blurb: 'El santuario de Valdeluz, las dieciséis Esquirlas y la llegada de la niebla.',
+      kind: 'intro', file: 'videos/intro_juego.mp4', title: 'El Jardín Pintado',
+      sub: 'Introducción', blurb: 'El cuento de Valdeluz, la niebla que borra y la Capa Roja que recuerda.',
     },
     {
-      kind: 'nara', file: 'videos/intro_nara.mp4', title: 'Nara de la Capa Roja',
-      sub: 'Introducción de personaje', blurb: 'La última portadora de la Capa Roja contempla el Árbol de Aurora.',
+      kind: 'emma', file: 'videos/intro_emma.mp4', title: 'Emma de la Capa Roja',
+      sub: 'Introducción de personaje', blurb: 'La última portadora de la Capa Roja frente al Árbol de Aurora, pintada en 2D.',
     },
     {
       kind: 'boss', file: 'videos/intro_jefe.mp4', title: 'El Guardián de Musgo',
-      sub: 'Introducción del jefe', blurb: 'En el claro nocturno, los ojos rojos del último jardinero se abren por fin.',
+      sub: 'Introducción del jefe', blurb: 'En el claro nocturno, el último jardinero despierta entre tres braseros apagados.',
     },
   ],
 };
